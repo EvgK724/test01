@@ -52,7 +52,11 @@ function dutyAlerts(){
   }
   async function request(op,who,subscription){
     const q={v:1,op,nonce:newReceiptId().replaceAll('-','')};
-    if(op==='release'){
+    if(op==='fresh'){
+      if(!isOrganizer()||!device?.id)throw Error('PHONE');
+      q.proof=await mobileOffice.refreshProof(q.nonce);
+      if(!isOrganizer()||!device?.id||device.id!==q.proof.id)throw Error('PHONE');
+    }else if(op==='release'){
       const {month,phase,version}=subscription;
       if(!isOrganizer()||typeof month!=='string'||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||month<C.ownerCycle||
         !['preliminary','final'].includes(phase)||!Number.isSafeInteger(version)||version<1)throw Error('PHONE');
@@ -79,6 +83,9 @@ function dutyAlerts(){
       if(answer.ok!==true)throw Error(['BUSY','PHONE'].includes(answer.error)?answer.error:'FAILED');
       return answer;
     }finally{clearTimeout(timer)}
+  }
+  async function refreshBoard(){
+    try{return (await request('fresh')).state==='FRESH'}catch{return false}
   }
   async function startRelease(month,phase,version){
     // Starting the worker never sends a plan or a decision. A failed wake
@@ -372,7 +379,7 @@ function dutyAlerts(){
     void inspect();
   }
   function resetProfile(){hint='';paired=false;live=null;forget();void inspect(true)}
-  return {control,handle,start,inspect,cards,seen,hasNew,wishDue,showMonth,resetProfile,startRelease,
+  return {control,handle,start,inspect,cards,seen,hasNew,wishDue,showMonth,resetProfile,startRelease,refreshBoard,
     changing:()=>changing||refreshPending,disconnect,active,paired:()=>{paired=true;hint='';refreshCards();update()},
     revoked:()=>{paired=false;refreshCards();if(saved()===C.organizer)void disconnect()}};
 }

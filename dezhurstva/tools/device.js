@@ -114,5 +114,59 @@ function deviceService(endpoint) {
       endpoint:'pso:release:v1',p256dh:month,auth:phase+'/'+version
     });
   }
-  return {read:()=>record(),discard,enroll,call,notificationProof,releaseProof};
+  function refreshProof(nonce) {
+    if(serverOffset===null)throw Error('PHONE');
+    return notificationProof(Math.round(Date.now()+serverOffset),nonce,{
+      endpoint:'pso:refresh:v1',p256dh:'dashboard',auth:'read'
+    });
+  }
+  function boardAge(at){
+    const checked=Date.parse(at);
+    if(serverOffset===null||!Number.isFinite(checked))return Infinity;
+    const ms=Date.now()+serverOffset-checked;
+    return ms < -15000 ? Infinity : Math.max(0,ms);
+  }
+  return {read:()=>record(),discard,enroll,call,notificationProof,releaseProof,refreshProof,boardAge};
+}
+
+// A delayed aggregate used to make all date buttons inert. Only a new,
+// authenticated dashboard can unlock editing. No write is ever replayed.
+function checkedOfficeApi(phone,key,refresh,current) {
+  const maxAge=15*60*1000;
+  let checkedAt=null,inFlight=null;
+  const guard=()=>{if(!current())throw Error('DEVICE_DENIED')};
+  const call=async(method,args)=>{
+    guard();
+    const value=await phone.call(key,method,...args);
+    guard();
+    return value;
+  };
+  async function sync(){
+    guard();
+    if(!inFlight)inFlight=Promise.resolve().then(refresh).catch(()=>false).finally(()=>{inFlight=null});
+    const ok=await inFlight;
+    guard();
+    return ok===true;
+  }
+  return async(method,...args)=>{
+    if(method!=='ownerDashboard'){
+      // If a long edit crosses a refresh boundary, re-fetch the checkpoint
+      // first. The server still validates the original ticket and revision.
+      if(checkedAt&&phone.boardAge(checkedAt)>=maxAge)await sync();
+      return call(method,args);
+    }
+    let record;
+    try{record=await call(method,args)}
+    catch(error){
+      if(!['PREVIOUS_REQUIRED','CONFLICTING_APPROVALS_FOR_BASE_VERSION'].includes(error.message)||!await sync())throw error;
+      record=await call(method,args);
+      checkedAt=record?.checkedAt||null;
+      return record;
+    }
+    if(record?.month&&(!record.checkedAt||phone.boardAge(record.checkedAt)>=maxAge)&&await sync()){
+      record=await call(method,[record.month]);
+    }
+    checkedAt=record?.checkedAt||null;
+    return record;
+  };
 }

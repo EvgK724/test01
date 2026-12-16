@@ -660,11 +660,10 @@ function restoreReleasedMonth(){
   }catch{return false}
 }
 async function bindEditor(key,month){
+  const checkedCall=checkedOfficeApi(mobileOffice,key,phoneAlerts.refreshBoard,()=>device?.id===key.id&&isOrganizer());
   const api=async(method,...args)=>{
-    if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
     try{
-      const value=await mobileOffice.call(key,method,...args);
-      if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
+      const value=await checkedCall(method,...args);
       officeCheck=Date.now();return value;
     }catch(e){if(e.message==='DEVICE_DENIED')await denyPhone(key);throw e}
   };
@@ -679,7 +678,7 @@ async function bindEditor(key,month){
     await editor.start(month);
   }else{
     setOfficeStep('ready');
-    if(!editor.busy()&&!editor.editing()&&(month||Date.now()-editor.loadedAt()>60000))await editor.refresh(month);
+    if(!editor.busy()&&!editor.editing()&&(month||editor.needsRefresh()||Date.now()-editor.loadedAt()>60000))await editor.refresh(month);
   }
 }
 async function openOffice(month) {
@@ -696,7 +695,7 @@ async function openOffice(month) {
   }
   if(enrolling)return;
   const n=++officeSequence;
-  if(!month&&device&&editor&&!backFromSleep&&Date.now()-officeCheck<60000){
+  if(!month&&device&&editor&&!editor.needsRefresh()&&!backFromSleep&&Date.now()-officeCheck<60000){
     setOfficeStep('ready');main.scrollTop=officeY;return;
   }
   setOfficeStep('pending','Проверяю подключение…');
@@ -2349,7 +2348,7 @@ function refreshActive() {
   if (document.hidden) return;
   const prev=lastDisplay;
   lastDisplay=siteNow();
-  if(inOffice()&&!backFromSleep&&navigator.onLine!==false&&editor?.awaitingRelease()&&Date.now()-editor.loadedAt()>=60000)
+  if(inOffice()&&!backFromSleep&&navigator.onLine!==false&&(editor?.awaitingRelease()||editor?.needsRefresh())&&Date.now()-editor.loadedAt()>=60000)
     void editor.refresh();
   if (ymd(lastDisplay)!==ymd(prev)) refreshTimeDisplay(prev);
   else if (!inOffice()&&(state.tab==='me'||state.tab==='all') && !Object.keys(ackNo).length &&
@@ -2359,7 +2358,7 @@ function refreshActive() {
 }
 function networkStatus(){document.getElementById('offline').hidden=navigator.onLine!==false}
 addEventListener('offline',networkStatus);
-addEventListener('online',()=>{networkStatus();void syncTime(true);void refreshWishSignals(true);refreshVotes()});
+addEventListener('online',()=>{networkStatus();void syncTime(true);void refreshWishSignals(true);refreshVotes();if(inOffice()&&editor?.needsRefresh())void editor.refresh()});
 document.addEventListener('visibilitychange',refreshActive);
 setInterval(refreshActive,60000);
 networkStatus();

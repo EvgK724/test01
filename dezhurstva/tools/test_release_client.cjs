@@ -28,7 +28,7 @@ function client() {
     }
   };
   const api=vm.runInNewContext(source('alerts.js')+'\ndutyAlerts()',context);
-  return {start:api.startRelease,context,sent,signed};
+  return {start:api.startRelease,refresh:api.refreshBoard,context,sent,signed};
 }
 
 test('only a signed request, independent of the notification permission', async()=>{
@@ -88,11 +88,11 @@ test('only a queued draft or a signed approval may resume a matching publication
   const script=source('office.js');
   const guards=script.slice(script.indexOf('const pendingPhase='),script.indexOf('function endDelivery('));
   const {pendingPhase,sameDelivery}=vm.runInNewContext(guards+'\n({pendingPhase,sameDelivery})');
-  const draft={month:'2027-01',version:2,status:'draft'};
+  const draft={month:'2027-01',version:2,status:'draft',checkedAt:'2026-12-16T10:00:00Z'};
   const queued={...draft,status:'queue'};
   const review={...draft,status:'preliminary',votes:{ready:true,signed:false}};
   const approved={...review,votes:{ready:true,signed:true}};
-  for(const state of [null,draft,review,{...approved,status:'final'}])assert.equal(pendingPhase(state),'');
+  for(const state of [null,draft,review,{...approved,status:'final'},{...queued,checkedAt:null},{...approved,checkedAt:null}])assert.equal(pendingPhase(state),'');
   for(const [state,phase] of [[queued,'preliminary'],[approved,'final']]){
     const ticket={month:'2027-01',version:2,phase};
     assert.equal(pendingPhase(state),phase);
@@ -101,4 +101,92 @@ test('only a queued draft or a signed approval may resume a matching publication
       assert.equal(sameDelivery(state,{...ticket,...change}),false);
     }
   }
+});
+
+test('read refresh is signed, independent of push and does not send a month or an action',async()=>{
+  const {refresh,context,sent}=client();
+  context.mobileOffice.refreshProof=async nonce=>({id:'test-device',body:'probe',v:2,mac:'mock'});
+  context.reply={state:'FRESH'};
+  assert.equal(await refresh(),true);
+  const packet=sent[0];
+  assert.deepEqual(Object.keys(packet.body).sort(),['nonce','op','proof','v']);
+  assert.equal(packet.body.op,'fresh');assert.equal(packet.options.keepalive,false);
+  assert.equal(packet.options.credentials,'omit');
+  context.reply={state:'FRESH',nonce:'wrong'};
+  assert.equal(await refresh(),false);
+  context.device={id:'new-device'};
+  assert.equal(await refresh(),false);
+  context.isOrganizer=()=>false;
+  assert.equal(await refresh(),false);
+  assert.equal(sent.length,2);
+});
+
+function verifier(){
+  const calls=[],refreshes=[];
+  const make=vm.runInNewContext(source('device.js')+'\ncheckedOfficeApi');
+  const state={active:true,refreshed:true,age:0,answers:[]};
+  const phone={call:async(key,method,...args)=>{
+    calls.push([key,method,...args]);
+    const answer=state.answers.shift();
+    if(answer instanceof Error)throw answer;
+    return answer;
+  },boardAge:()=>state.age};
+  const run=make(phone,1,async()=>{refreshes.push(true);return state.refreshed},()=>state.active);
+  return {run,state,calls,refreshes};
+}
+
+test('stale view is replaced by one new signed read, never by a guessed success',async()=>{
+  const {run,state,calls,refreshes}=verifier();
+  const stale={month:'2027-01',checkedAt:null,canPublish:false};
+  const good={...stale,checkedAt:'recent',canPublish:true};
+  state.answers=[stale,good,good];
+  assert.equal(await run('ownerDashboard',null),good);
+  assert.equal(await run('ownerDashboard','2027-01'),good);
+  assert.deepEqual(calls,[[1,'ownerDashboard',null],[1,'ownerDashboard','2027-01'],[1,'ownerDashboard','2027-01']]);
+  assert.equal(refreshes.length,1);
+  state.answers=[stale,stale];
+  assert.equal(await run('ownerDashboard',null),stale);
+  assert.equal(calls.length,5);
+  state.refreshed=false;state.answers=[stale];
+  assert.equal(await run('ownerDashboard',null),stale);
+  assert.equal(calls.length,6);
+});
+
+test('missing prior publication can recover, authentication errors stay closed',async()=>{
+  for(const failure of ['PREVIOUS_REQUIRED','CONFLICTING_APPROVALS_FOR_BASE_VERSION']){
+    const {run,state,calls,refreshes}=verifier();
+    const loaded={month:'2027-01',checkedAt:'new'};
+    state.answers=[Error(failure),loaded,Error('DEVICE_DENIED')];
+    assert.equal(await run('ownerDashboard',null),loaded);
+    await assert.rejects(run('ownerDashboard',null),/DEVICE_DENIED/);
+    assert.equal(calls.length,3);assert.equal(refreshes.length,1);
+  }
+});
+
+test('long edits check once before a single write, preserving revision and errors',async()=>{
+  for(const method of ['ownerSavePlan','ownerShareCycle','ownerFinalizeCycle']){
+    const {run,state,calls,refreshes}=verifier();
+    state.answers=[{month:'2027-01',checkedAt:'recent'},Error('PREVIEW_CHANGED')];
+    await run('ownerDashboard',null);
+    state.age=29*60000;
+    await assert.rejects(run(method,'2027-01','ticket','revision'),/PREVIEW_CHANGED/);
+    assert.deepEqual(calls,[[1,'ownerDashboard',null],[1,method,'2027-01','ticket','revision']]);
+    assert.equal(refreshes.length,1);
+    state.active=false;
+    await assert.rejects(run(method),/DEVICE_DENIED/);
+    assert.equal(calls.length,2);
+  }
+});
+
+test('concurrent reads share one refresh and discard replies after a profile change',async()=>{
+  const {run,state,refreshes}=verifier();
+  const stale={month:'2027-01',checkedAt:null,canPublish:false};
+  state.answers=[stale,stale,stale,stale];
+  await Promise.all([run('ownerDashboard',null),run('ownerDashboard',null)]);
+  assert.equal(refreshes.length,1);
+  state.answers=[stale];
+  const read=run('ownerDashboard',null);
+  state.active=false;
+  await assert.rejects(read,/DEVICE_DENIED/);
+  assert.equal(refreshes.length,1);
 });

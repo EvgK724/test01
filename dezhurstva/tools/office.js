@@ -72,7 +72,7 @@ async function taskCycle(title,fn){
 // The durable owner decision and the optional wake-up are separate. Only a
 // signed read of the published month can mark delivery as complete.
 let delivery=null,deliveryTimer=0;
-const pendingPhase=d=>d?.status==='queue'?'preliminary':
+const pendingPhase=d=>!d?.checkedAt?'':d.status==='queue'?'preliminary':
  d?.status==='preliminary'&&d.votes?.signed?'final':'';
 const sameDelivery=(d,t)=>!!t&&d?.month===t.month&&d.version===t.version&&pendingPhase(d)===t.phase;
 function endDelivery(){
@@ -164,7 +164,7 @@ function report(el){
    let t=w.code==='yes'?'Не попали в график желаемые даты — '+shortDates(w.detail)+'.':w.code==='throughDay'?'Дежурства через день — '+(+w.detail.slice(-2)-2)+' и '+Number(w.detail.slice(-2))+'.':w.code==='commentNeedsHumanReview'?w.detail:warningText(w);
    item(n(w.id)+(w.code==='commentNeedsHumanReview'?' · комментарий':''),t);
  }
- if(!p.warnings.length&&!missingRequests().length)item('Ограничения соблюдены','Перед показом врачам проверьте смены.','good');
+ if(!p.unfinished&&!p.warnings.length&&!missingRequests().length)item('Ограничения соблюдены','Перед показом врачам проверьте смены.','good');
 }
 function workLoad(el){
  const p=p0(),box=block(el);
@@ -186,6 +186,7 @@ function workLoad(el){
    if(w.vac.length)list.push('Отсутствие — '+shortDates(w.vac));
    if(w.freeWe)list.push('Свободных выходных пар — '+w.freeWe);
    if(w.total.mode!=='any')list.push('Число смен — '+quantity(w.total));
+   if(db.extraTotals?.[id])list.push('ЕЮ также разрешил даты '+db.extraTotals[id].join(', '));
    if(w.full.mode!=='any')list.push('Суточных — '+quantity(w.full));
    if(w.note&&!w.note.startsWith('Owner explicit missing policy:'))list.push('Комментарий — '+w.note);
    info.textContent=list.join('\n');
@@ -257,7 +258,8 @@ function conflicts(v){
   if(rule&&d.length>rule.limit)result.push([d[rule.limit],n(id)+' · максимум смен — '+rule.limit]);
   if(rule&&f.length>rule.overnight)result.push([f[rule.overnight],n(id)+' · максимум суточных смен — '+rule.overnight]);
   for(const [key,a]of [['total',d],['full',f]]){
-   const q=w[key];
+   const q=w[key],exception=key==='total'&&db.extraTotals?.[id];
+   if(exception&&exception.length===a.length&&a.every((i,j)=>exception[j]===i+1))continue;
    if(q.mandatory&&(q.mode==='eq'&&a.length!==q.n||q.mode==='min'&&a.length<q.n||q.mode==='max'&&a.length>q.n))
     result.push([a.at(-1)??day,n(id)+' · '+(key==='total'?'смены':'сутки')+' — '+quantity(q)+', сейчас '+a.length]);
   }
@@ -317,10 +319,11 @@ function selectShift(){
  dlg.showModal();
 }
 async function saveEdit(){
- if(!edit||conflicts(edit).length)return;
- const vector=edit.slice();
+ if(!edit||!edit.some((x,i)=>x!==p0().vector[i]))return;
+ const vector=edit.slice(),incomplete=conflicts(vector).length>0;
+ if(incomplete&&!db.draftProgress)return;
  await taskCycle('Сохраняю черновик…',async()=>{
-   const result=await api('ownerSavePlan',db.month,db.ticket,db.revision,vector);
+   const result=await api('ownerSavePlan',db.month,db.ticket,db.revision,db.draftProgress?{draft:vector}:vector);
    if(!result?.revision||result.plan?.vector?.join(',')!==vector.join(','))throw Error('SAVE_UNCONFIRMED');
    db.revision=result.revision;db.saved={plan:result.plan,at:result.at};checked=result.plan;
    stopEdit();
@@ -345,7 +348,7 @@ function board(el){
  const grid=elRow(box,'calendar');
  for(const d of wd)add(grid,'span',d,'weekday');
  const offset=(new Date(date(0)+'T12:00Z').getUTCDay()+6)%7;
- const errors=edit?conflicts(edit):[];
+ const errors=edit?conflicts(edit):checked?.unfinished?conflicts(checked.vector):[];
  vk().forEach((v,i)=>{
   const k=date(i),id=who(i),off=db.off.includes(k),changed=v!==db.plans[index].vector[i];
   const b=btn(grid,'',()=>{
@@ -373,10 +376,12 @@ function board(el){
    const bar=elRow(box,'editBar');
    const message=add(bar,'p',errors.length?errors[0][1]:count?'Изменено дат — '+count:'Нажмите на дату, чтобы выбрать врача',errors.length?'bad':'soft');
    message.setAttribute('role','status');
+   for(const [,t] of errors.slice(1))add(bar,'p',t,'bad');
+   if(errors.length&&db.draftProgress)add(bar,'p','Можно сохранить. Перед согласованием исправьте отмеченные смены.','soft');
    const row=elRow(bar);
    const undo=btn(row,'Отменить шаг',()=>{const item=undoStack.pop();edit=item.vector;day=item.day;draw()});
    undo.disabled=!undoStack.length;
-   btn(row,'Сохранить',saveEdit,'').disabled=!count||errors.length>0;
+   btn(row,'Сохранить',saveEdit,'').disabled=!count||(!db.draftProgress&&errors.length>0);
    const attach=add(box,'details','','details');
    add(attach,'summary','Из файла');
    const label=add(attach,'label','График в формате JSON');
@@ -443,7 +448,7 @@ function draw(){
  const h=elRow(head);
  add(h,'h2',label(d.month),'month-label');
  const stateText={draft:'Черновик · только вы',queue:'Отправляем врачам',preliminary:d.votes?.signed?'Публикуем рабочий график':d.votes?.ready?'Ждёт утверждения':'На согласовании',final:'Рабочий график'}[status];
- add(h,'span',edit?'Правки':checked?'Личный черновик':stateText,'phase');
+ add(h,'span',!d.checkedAt?'Требуется обновление':edit?'Правки':checked?'Личный черновик':stateText,'phase');
  if(pendingPhase(d)){
    const box=add(head,'div','','release-line');
    const note=add(box,'p','','soft');note.dataset.deliveryNote='';note.setAttribute('role','status');
@@ -452,12 +457,16 @@ function draw(){
     startDelivery(db.month,pendingPhase(db),db.version);
    });
    retry.dataset.startRelease='';retry.hidden=true;deliveryStatus();
- }else if(!edit&&!checked&&release?.show&&['preliminary','final'].includes(status)){
+ }else if(d.checkedAt&&!edit&&!checked&&release?.show&&['preliminary','final'].includes(status)){
    const box=add(head,'div','','release-line');
    btn(box,'Открыть в «Графике»',()=>release.show(d.month,status,d.version));
  }
- if(!d.checkedAt||(!d.previousFinal&&status==='draft')){
-  add(head,'p',!d.checkedAt?'Нет свежих данных. Обновите перед согласованием.':'Сначала утвердите предыдущий месяц.','notice');
+ if(!d.checkedAt){
+  add(head,'p','Не удалось сверить график. Правки откроются после обновления.','notice');
+  btn(head,'Обновить данные',()=>reload(d.month));
+  return;
+ }else if(!d.previousFinal&&status==='draft'){
+  add(head,'p','Сначала утвердите предыдущий месяц.','notice');
  }
  const layout=elRow(main,'grid-office'),left=elRow(layout,'stack'),right=elRow(layout,'stack');
  if(d.plans.length>1&&!edit&&!checked){
@@ -467,6 +476,10 @@ function draw(){
   const row=elRow(left,'between savedLine');
   add(row,'span','Сохранено · '+when(d.saved.at),'good');
   btn(row,'Сбросить',discardSaved);
+  if(checked.unfinished){
+   add(left,'p','Правки сохранены только у вас. До согласования исправьте отмеченные смены.','notice').setAttribute('role','status');
+   for(const [,t] of conflicts(checked.vector))add(left,'p',t,'bad');
+  }
   for(const id of assignedReserve()){
    const shifts=vk().flatMap((x,i)=>d.roster[x]===id?[i+1]:[]);
    add(left,'p',n(id)+' · резерв · '+shifts.join(', ')+' '+new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(d.month+'-01T12:00Z')).replace(/^\d+\s+/,''),'reserve-note');
@@ -489,7 +502,7 @@ function draw(){
   const extra=more(right,'Нагрузка и пожелания');
   metrics(extra);workLoad(extra);
   add(extra,'p',(d.automated?'Авторасчёт · '+when(d.computedAt):'Проверка · '+when(d.sourceAsOf))+' · Заявки '+(planDoctors().length-missingRequests().length)+' из '+planDoctors().length,'tiny');
-  if((status==='draft'||checked)&&d.canPublish)consent(right);
+  if((status==='draft'||checked)&&d.canPublish&&!checked?.unfinished)consent(right);
  }else{
   const info=more(right,'Условия дежурств');
   for(const hint of d.hints||[])add(info,'p',hint,'soft');
@@ -501,6 +514,7 @@ function dirty(){return !!edit&&edit.some((x,i)=>x!==p0().vector[i])}
 return {
  start:month=>reload(month), refresh:month=>reload(month||db?.month), loadedAt:()=>loaded, busy:()=>waiting,
  editing:()=>!!edit,dirty,confirming:()=>!!root.querySelector('dialog[open]'),
+ needsRefresh:()=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&!!db&&!db.checkedAt,
  awaitingRelease:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
    !!db&&(!month||month===db.month)&&(db.status==='queue'||(db.status==='preliminary'&&db.votes?.signed)),
  canRefreshVotes:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
