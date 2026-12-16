@@ -117,38 +117,39 @@ test('Unanimous preliminary data cannot leak into active shifts or printable fil
   assert.equal(nextDuty('a',Date.parse(iso)).mk,mk);
 });
 
-test('The private shell can select only public tabs, without exposing a profile or draft', () => {
-  const messages=[];
-  const parent={postMessage:(m,origin)=>messages.push([Object.keys(m).sort(),m.tab,origin])};
-  const ctx={state:{me:'',tab:'me'},C:{organizer:'a'},location:{search:'?layout=tabs'},
-     window:{parent, addEventListener:(type,fn)=>{if(type==='message')ctx.receive=fn;}},
-     document:{querySelectorAll:()=>[]},tabsWrap:{hidden:false},URLSearchParams,
-     setTabsH(){},badge(){},render(){ctx.syncShell()}};
-  vm.runInNewContext(block('let shellOrigin=', 'function officeCard('),ctx);
-  const origin='https://n-example-0lu-script.googleusercontent.com';
-  const call=(src,url,tab)=>ctx.receive({source:src,origin:url,data:{kind:'pso-tab-open',tab}});
-  call({},origin,'wish');
-  call(parent,'https://example.invalid','all');
-  call(parent,origin+'.invalid','all');
-  call(parent,origin,'office');
-  assert.deepEqual(messages,[]);
-  assert.equal(ctx.tabsWrap.hidden,false);
-  call(parent,origin,'all');
-  assert.equal(ctx.tabsWrap.hidden,true);
-  assert.deepEqual(messages,[[['kind','tab'],'all',origin]]);
-  assert.equal(ctx.state.tab,'all');
-  ctx.state.me='b';
-  call(parent,origin,'files');
-  assert.equal(ctx.state.me,'b');
-  assert.equal(ctx.state.tab,'files');
-  assert.equal(messages.length,2);
+test('Four equal destinations stay in this window. Organizer entry is a profile button.', () => {
+  const css=fs.readFileSync(path.join(__dirname,'interface.css'),'utf8');
+  const nav=block('<nav class="tabs','</nav>');
+  assert.deepEqual([...nav.matchAll(/data-tab="(.*?)"/g)].map(x=>x[1]),['me','all','wish','files']);
+  assert(!nav.includes('href')&&!nav.includes('<a '));
+  assert(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
+  assert(!css.includes('with-office')&&!source.includes('pso-tab-open'));
+  const profile={isOrganizer:()=>true,symbol:()=>''};
+  vm.runInNewContext(block('function officeCard(', 'function setOfficeStep('),profile);
+  assert.match(profile.officeCard(),/^<button .*data-act="office-open"/);
+  assert(!profile.officeCard().includes('href'));
+  profile.isOrganizer=()=>false;assert.equal(profile.officeCard(),'');
+  assert.doesNotMatch(block('async function openOffice(', 'function setupOffice('),/location[. ]|window.open|<iframe/);
 });
 
-test('Paired owner tab requires a matching private URL and selection', async()=>{
+test('Installed screen repairs a stale iPhone height on resume without applying it over the keyboard',()=>{
+  const screen={};
+  vm.runInNewContext(block('function displayHeight(', '(function bindScreen()'),screen);
+  const h=screen.displayHeight;
+  assert.equal(h(760,760,0,false,true,390,390,844),844);
+  assert.equal(h(760,760,0,false,false,390,390,844),760);
+  assert.equal(h(844,478,0,true,true,390,390,844),478);
+  assert.equal(h(844,440,38,true,true,390,390,844),478);
+  assert.equal(h(365,365,0,false,true,844,390,844),390);
+  assert.equal(h(450,450,0,false,true,390,390,844),450);
+  assert.equal(h(820,820,0,false,true,768,1024,1366),820);
+});
+
+test('The previous private bookmark cannot give device access', async()=>{
   const id='x'.repeat(55),url='https://script.google.com/macros/s/'+id+'/exec';
   const ctx={OFFICE_PIN:crypto.createHash('sha256').update(url).digest('hex'),crypto:crypto.webcrypto,
              window:{crypto:crypto.webcrypto},TextEncoder};
-  vm.runInNewContext(block('async function sha256Hex(', 'let shellOrigin='),ctx);
+  vm.runInNewContext(block('async function sha256Hex(', '// Old bookmarks'),ctx);
   assert.equal(await ctx.pinnedOffice(url),url);
   assert.equal(await ctx.pinnedOffice(id),url);
   for(const rejected of [url+'?x=y',url.replace('script.google.com','example.invalid'),'y'.repeat(55)]) {
@@ -156,6 +157,9 @@ test('Paired owner tab requires a matching private URL and selection', async()=>
   }
   assert(source.includes('state.me===C.organizer&&!state.picking'));
   assert(!source.includes('Екатеринбург'));
+  assert(!source.includes('a.href=privateOffice'));
+  assert(!source.includes('store.set(OFFICE_KEY'));
+  assert(!source.includes('id="pairLink"'));
   assert(!source.includes('target="_blank" rel="noopener noreferrer">\u0024{inside}'));
 });
 
@@ -166,7 +170,7 @@ test('File sharing falls back only with a second gesture. Cancellation stays pri
  const navigator={canShare:()=>true,share:async()=>{throw {name:'AbortError'}}};
  const document={getElementById:id=>ui[id],body:{append(){}},
    createElement:()=>({click(){written++},remove(){}})};
- const ctx={document,navigator,inOwnerShell:true,URL:{createObjectURL:()=>'blob:local',revokeObjectURL(){}},setTimeout:fn=>fn()};
+ const ctx={document,navigator,URL:{createObjectURL:()=>'blob:local',revokeObjectURL(){}},setTimeout:fn=>fn()};
  vm.runInNewContext(block('async function shareFile(', 'let orgOpen ='),ctx);
  const pdf={type:'application/pdf',name:'demo.pdf'};
  await ctx.shareFile(pdf);
@@ -181,4 +185,65 @@ test('File sharing falls back only with a second gesture. Cancellation stays pri
  assert.equal(written,0);save.onclick();assert.equal(dlg.open,false);assert.equal(written,1);
  navigator.canShare=()=>{throw {name:'SecurityError'}};
  await ctx.shareFile(pdf);assert.equal(dlg.open,true);dlg.close();assert.equal(written,1);
+});
+
+
+test('Device secrets stay within nonextractable Web Crypto keys. An incorrect response must fail.',async()=>{
+ const body=fs.readFileSync(path.join(__dirname,'device.js'),'utf8');
+ const ctx={window:{isSecureContext:true,indexedDB:{},crypto:crypto.webcrypto},crypto:crypto.webcrypto,
+   TextEncoder,navigator:{onLine:true},clockNow:()=>Date.now(),setTimeout,clearTimeout,AbortController};
+ ctx.window.top=ctx.window;
+ vm.runInNewContext(body,ctx);
+ const url='https://example.invalid/device';
+ const api=ctx.deviceService(url);
+ const key=await crypto.webcrypto.subtle.generateKey({name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+ const d={key,id:'a'.repeat(32)};
+ let calls=0,signed;
+ ctx.fetch=async(endpoint,opts)=>{
+   assert.equal(endpoint,url);assert.equal(opts.credentials,'omit');
+   assert.equal(opts.method,'POST');assert.equal(opts.cache,'no-store');assert.equal(opts.referrerPolicy,'no-referrer');
+   const request=JSON.parse(opts.body);
+   assert(!('key' in request));
+   const nonce=JSON.parse(request.body)[1];
+   const q='request-v2\n'+d.id+'\n'+request.body;
+   signed=await crypto.webcrypto.subtle.verify('HMAC',key,Buffer.from(request.mac,'hex'),Buffer.from(q));
+   const text=JSON.stringify({ok:true,nonce:calls===2?'old':nonce,value:'ok'});
+   const mac=Buffer.from(await crypto.webcrypto.subtle.sign('HMAC',key,Buffer.from('reply-v2\n'+d.id+'\n'+text))).toString('hex');
+   const packet={body:calls===1?text+' ':text,mac};
+   calls++;
+   return {ok:true,json:()=>packet};
+ };
+ assert.equal(await api.call(d,'probe'),'ok');assert(signed);
+ await assert.rejects(api.call(d,'probe'),/SIGNATURE/);
+ await assert.rejects(api.call(d,'probe'),/SIGNATURE/);
+ ctx.window.top={};
+ await assert.rejects(api.call(d,'probe'),/DEVICE_STORAGE/);
+ assert.equal(calls,3);assert(!body.includes('localStorage'));
+});
+
+test('A clock error can retry once with signed server time and a new nonce. Ambiguous writes never retry.',async()=>{
+ const body=fs.readFileSync(path.join(__dirname,'device.js'),'utf8');
+ const ctx={window:{isSecureContext:true,indexedDB:{},crypto:crypto.webcrypto},crypto:crypto.webcrypto,
+   TextEncoder,navigator:{onLine:true},clockNow:()=>Date.now()+7200000,setTimeout,clearTimeout,AbortController};
+ ctx.window.top=ctx.window;
+ vm.runInNewContext(body,ctx);
+ const api=ctx.deviceService('https://example.invalid/phone');
+ const key=await crypto.webcrypto.subtle.generateKey({name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+ const d={key,id:'b'.repeat(32)},calls=[];
+ ctx.fetch=async(url,opts)=>{
+   const [clock,nonce]=JSON.parse(JSON.parse(opts.body).body);
+   calls.push({clock,nonce});
+   const ok=Math.abs(Date.now()-clock)<180000;
+   const text=JSON.stringify({ok,nonce,now:Date.now(),error:ok?'':'CLOCK',value:ok?'saved':null});
+   const mac=Buffer.from(await crypto.webcrypto.subtle.sign('HMAC',key,Buffer.from('reply-v2\n'+d.id+'\n'+text))).toString('hex');
+   return {ok:true,json:()=>({body:text,mac})};
+ };
+ assert.equal(await api.call(d,'ownerSavePlan'),'saved');
+ assert.equal(calls.length,2);
+ assert.notEqual(calls[0].nonce,calls[1].nonce);
+ assert(Math.abs(Date.now()-calls[1].clock)<2000);
+ let unconfirmed=0;
+ ctx.fetch=async()=>{unconfirmed++;throw Error('No reply')};
+ await assert.rejects(api.call(d,'ownerShareCycle'),/NO_REPLIES/);
+ assert.equal(unconfirmed,1);
 });

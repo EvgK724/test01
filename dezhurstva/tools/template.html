@@ -35,7 +35,33 @@
   <button id="wishNoticeDismiss" class="link" type="button" aria-label="Скрыть уведомление">×</button>
 </div>
 <div class="wrap" id="offline" role="status" hidden>Без связи. Показана сохранённая версия. Даты могли измениться.</div>
-<div class="wrap stack" id="view"></div></main>
+<div class="wrap stack" id="view"></div>
+<section id="officePage" class="wrap" aria-labelledby="officeTitle" hidden>
+  <header class="office-toolbar">
+    <button type="button" class="link" id="officeBack" aria-label="Назад в Мои"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Мои</button>
+    <h2 id="officeTitle" tabindex="-1">Кабинет ЕЮ</h2>
+    <button type="button" id="cycleReload" class="icon-btn" aria-label="Обновить график и ответы" hidden><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-1.7 6M20 5v6h-6"/></svg></button>
+  </header>
+  <div id="deviceStatus" role="status" class="lead" hidden></div>
+  <form id="phoneForm" class="card" autocomplete="off" hidden>
+    <h3>Подключить устройство</h3>
+    <p class="lead">В закрытом кабинете Google нажмите «Получить код для iPhone». Введите его здесь один раз.</p>
+    <label class="field"><span class="lbl">Код из 16 цифр</span>
+      <input id="pairCode" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="28" placeholder="0000 0000 0000 0000" aria-describedby="pairError" required>
+    </label>
+    <p role="alert" id="pairError"></p>
+    <button type="submit" class="btn primary" id="connectOffice">Подключить</button>
+  </form>
+  <div id="officeProblem" class="card" hidden>
+    <p id="problemText" role="alert"></p>
+    <button type="button" id="retryOffice" class="btn primary">Попробовать снова</button>
+  </div>
+  <div id="officeContent" hidden></div>
+</section>
+</main>
+<template id="officeTemplate">
+<!--__OFFICE_CONTENT__-->
+</template>
 <div class="tabs-wrap"><nav class="tabs glass" aria-label="Разделы"><span class="lens" aria-hidden="true"></span>
   <button class="tab" type="button" data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Мои</button>
   <button class="tab" type="button" data-tab="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>График</button>
@@ -55,16 +81,6 @@
   <div class="info-body">
     <p id="saveFileHint"></p>
     <button class="btn primary" type="button" id="saveFileNow">Сохранить</button>
-  </div>
-</dialog>
-<dialog id="officeDialog" class="info-dialog" aria-labelledby="officeTitle">
-  <header><h2 id="officeTitle">Кабинет ЕЮ</h2><form method="dialog"><button class="icon-btn" aria-label="Закрыть">×</button></form></header>
-  <div class="info-body">
-    <p>Добавьте вкладку «ЕЮ» на этом устройстве. Вход через Google.</p>
-    <label class="field"><span class="lbl">Ссылка на кабинет</span>
-    <input type="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="pairLink" placeholder="https://script.google.com/…" autofocus></label>
-    <p role="alert" id="pairError"></p>
-    <button type="button" class="btn primary" id="connectOffice">Подключить</button>
   </div>
 </dialog>
 <dialog id="wishInfo" class="info-dialog" aria-labelledby="wishInfoTitle">
@@ -344,7 +360,7 @@ function watchCodes(root, codes) {
         measure.remove();
       }
     });
-    release.observe(document.body, {childList:true, subtree:true});
+    release.observe(sample.getRootNode(), {childList:true, subtree:true});
   } else measure.remove();
 }
 // The old two-character codes are part of signed monthly snapshots. Change only their display.
@@ -382,29 +398,97 @@ if (!['me', 'all', 'wish', 'files'].includes(state.tab)) state.tab = 'me';
 
 const view = document.getElementById('view');
 const main = document.getElementById('main');
-// Для нижнего меню оставляем место под последней строкой.
+// Один экран с отдельной прокруткой, одной панелью и одним набором вкладок.
 const tabsWrap = document.querySelector('.tabs-wrap');
-const setTabsH = () => document.documentElement.style.setProperty('--tabs-h', tabsWrap.offsetHeight + 'px');
-setTabsH();
-if (window.ResizeObserver) new ResizeObserver(setTabsH).observe(tabsWrap); else addEventListener('resize', setTabsH);
-// Положение подсветки зависит от реальной ширины подписи.
-const navTabs = document.querySelector('nav.tabs'), lens = navTabs.querySelector('.lens');
+const navTabs = tabsWrap.querySelector('nav.tabs'), lens = navTabs.querySelector('.lens');
+const appTitle = main.querySelector('.top');
+const rootStyle = document.documentElement.style;
 let lensAt = -1;
-
 function moveLens() {
   const i = [...navTabs.querySelectorAll('.tab')].findIndex(b => b.getAttribute('aria-current') === 'page');
-  if (i < 0) return;
-  const active=navTabs.querySelector('[aria-current="page"]');
-  navTabs.style.setProperty('--active-width',active.offsetWidth+'px');
-  navTabs.style.setProperty('--active-left',(active.offsetLeft-5)+'px');
-  if(i===lensAt)return;
-
+  if (i < 0 || i === lensAt) return;
+  navTabs.style.setProperty('--tab-index', i);
   if (lensAt >= 0 && lens.animate && !userReducedMotion())
-    lens.animate([{ scale: '1 1' }, { scale: '1.09 0.96', offset: 0.35 }, { scale: '0.96 1.04', offset: 0.7 }, { scale: '1 1' }], { duration: 310, easing: 'ease-out' });
+    lens.animate([{scale:'1 1'},{scale:'1.06 .96',offset:.35},{scale:'.98 1.02',offset:.72},{scale:'1 1'}], {duration:274,easing:'ease-out'});
   lensAt = i;
 }
-if (window.ResizeObserver) new ResizeObserver(moveLens).observe(navTabs);
-else addEventListener('resize',moveLens);
+
+// На iPhone после закрытия системного окна WebKit может на время оставить
+// уменьшенный viewport. Измеряем только размер всего экрана, не смещаем панель.
+function displayHeight(layout, visual, offset, editing, phone, width, sw, sh) {
+  const native = width > 0 && Math.abs(sw-width) < 2 ? sh :
+    width > 0 && Math.abs(sh-width) < 2 ? sw : 0;
+  if (editing && visual > 0 && visual < layout-72)
+    return Math.min(layout, Math.round(visual + Math.max(0,offset)));
+  if (phone && !editing && native >= layout && native-layout < 165) return native;
+  return layout;
+}
+(function bindScreen() {
+  const vv = window.visualViewport;
+  const installedPhone = () => (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) &&
+    /iPhone|iPod/.test(navigator.userAgent);
+  let frame=0, follow=0, stable=0;
+  function measure() {
+    frame=0;
+    if(document.hidden || (vv && Math.abs(vv.scale-1)>.025))return;
+    const el=document.activeElement;
+    const editing=!!el?.matches('input:not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable="true"]');
+    const h=displayHeight(innerHeight,vv?.height,vv?.offsetTop,editing,installedPhone(),innerWidth,screen.width,screen.height);
+    if (h>0 && rootStyle.getPropertyValue('--frame-h')!==h+'px')rootStyle.setProperty('--frame-h',h+'px');
+    if (!editing && (window.scrollY || window.scrollX)) window.scrollTo(0,0);
+    rootStyle.setProperty('--tabs-h',tabsWrap.offsetHeight+'px');
+    rootStyle.setProperty('--title-h',appTitle.offsetHeight+'px');
+  }
+  const next=()=>{if(!frame)frame=requestAnimationFrame(measure)};
+  function resume(){
+    next();
+    clearTimeout(follow);clearTimeout(stable);
+    follow=setTimeout(next,160);stable=setTimeout(next,620);
+  }
+  for(const name of ['pageshow','orientationchange','resize','focus'])addEventListener(name,resume);
+  for(const name of ['visibilitychange','focusin','focusout'])document.addEventListener(name,resume);
+  vv?.addEventListener('resize',next);
+  vv?.addEventListener('scroll',next,{passive:true});
+  if(window.ResizeObserver){
+    const ro=new ResizeObserver(next);ro.observe(tabsWrap);ro.observe(appTitle);
+  }
+  measure();
+  resume();
+})();
+
+// Сначала название остаётся на месте. Продолжение жеста подхватывает
+// заголовок. Для возврата достаточно небольшого встречного движения.
+let titleLast=0, titleAnchor=0, titleTucked=false, titleAnimation;
+function setTitleTucked(hide,instant=false) {
+  if (hide===titleTucked&&!instant) return;
+  titleTucked=hide;
+  titleAnimation?.cancel();
+  appTitle.classList.toggle('tucked',hide);
+  if(instant||userReducedMotion()||!appTitle.animate)return;
+  const frames=hide?
+    [{transform:'translateY(0)'},{transform:'translateY(-6px)',offset:.18},{transform:'translateY(1px)',offset:.31},{transform:'translateY(-105%)'}]:
+    [{transform:'translateY(-105%)'},{transform:'translateY(3px)',offset:.71},{transform:'translateY(-1px)',offset:.9},{transform:'translateY(0)'}];
+  titleAnimation=appTitle.animate(frames,{duration:hide?282:300,easing:'cubic-bezier(.24,.56,.32,1)'});
+}
+function resetTitle() {
+  titleLast=titleAnchor=0;
+  setTitleTucked(false,true);
+  appTitle.classList.remove('raised');
+}
+main.addEventListener('scroll',()=>{
+  const y=Math.min(Math.max(main.scrollTop,0),Math.max(0,main.scrollHeight-main.clientHeight));
+  appTitle.classList.toggle('raised',y>1);
+  if(y<=4){titleAnchor=0;setTitleTucked(false);}
+  else if(y>titleLast){
+    if(!titleTucked&&y-titleAnchor>=62&&!appTitle.querySelector(':focus-visible'))setTitleTucked(true);
+    if(titleTucked)titleAnchor=y;
+  }else if(y<titleLast){
+    if(titleTucked&&titleAnchor-y>=14)setTitleTucked(false);
+    if(!titleTucked)titleAnchor=y;
+  }
+  titleLast=y;
+},{passive:true});
+appTitle.addEventListener('focusin',()=>{titleAnchor=main.scrollTop;setTitleTucked(false,true)});
 
 
 function monthBar() {
@@ -420,11 +504,10 @@ const PRE = MK.filter(mk => D.months[mk].status === 'preliminary' && D.months[mk
 const ackNote = {};
 let ackNo = {};
 const ackEditing = {}, ackBusy = new Set();
-// This is a bookmark, never an access token. Google verifies the account on every open.
+// Compatibility with the old private profile shortcut. It grants no access.
 // The private destination is absent from the site. An activation fragment stays on-device.
 const OFFICE_PIN = 'b4237e0162cb05a572c90adbf1e6985f8252c974bdbff65918aeb7ccf05b813e';
 const OFFICE_KEY = 'dezh:office:v1';
-let privateOffice = '';
 const activation = new URLSearchParams(location.hash.slice(1)).get('office');
 if (activation !== null) history.replaceState(null, '', location.pathname + location.search);
 
@@ -438,78 +521,185 @@ async function pinnedOffice(value) {
   const url = 'https://script.google.com/macros/s/' + id + '/exec';
   return (await sha256Hex(url)) === OFFICE_PIN ? url : '';
 }
-// Навигация между закрытой вкладкой и общими разделами. Никакие данные
-// графика, действия ЕЮ, адрес кабинета или ответы из сообщений не принимаются.
-let shellOrigin='';
-const inOwnerShell=window.parent!==window&&new URLSearchParams(location.search).get('layout')==='tabs';
-function syncOfficeTab(){
-  const old=navTabs.querySelector('[data-tab=office]');
-  const show=!inOwnerShell&&!!privateOffice&&state.me===C.organizer&&!state.picking;
-  navTabs.classList.toggle('with-office',show);
-  if(!show){old?.remove();return}
-  if(old)return;
-  const a=document.createElement('a');
-  a.className='tab office';a.dataset.tab='office';a.rel='noreferrer';a.referrerPolicy='no-referrer';
-  a.setAttribute('aria-label','Кабинет ЕЮ');a.href=privateOffice;
-  a.innerHTML=symbol('lock')+'ЕЮ';
-  navTabs.querySelector('[data-tab=wish]').before(a);
+// Old bookmarks can select the organizer profile, but can never authorize it.
+// The separate phone service is contacted by signed POST only, never as a page.
+const mobileOffice = deviceService('https://script.google.com/macros/s/AKfycbzXYRIANIFtc6fvloR3uGyM9LbG0IQbNiJNBFCkNSoE3iyZE-M0NyC3vAvslDHNgwEN/exec');
+const officePage=document.getElementById('officePage');
+const officeMount=document.getElementById('officeContent');
+const officeForm=document.getElementById('phoneForm');
+const officeCode=document.getElementById('pairCode');
+const officeError=document.getElementById('pairError');
+const reloadOffice=document.getElementById('cycleReload');
+const deviceStatus=document.getElementById('deviceStatus');
+const officeProblem=document.getElementById('officeProblem');
+const isOrganizer=()=>!!C.organizer&&state.me===C.organizer&&!state.picking&&window.top===window;
+const inOffice=()=>!officePage.hidden;
+let device,editor,officeY=0,officeSequence=0,enrolling=false,backFromSleep=false,officeCheck=0;
+function officeCard(){
+  if(!isOrganizer())return '';
+  return `<button class="entry office" id="officeEntry" aria-controls="officePage" type="button" data-act="office-open"><span class="entry-icon">${symbol('lock')}</span><span class="entry-label"><b>Кабинет ЕЮ</b></span>${symbol('right')}</button>`;
 }
-function syncShell(){
-  if(shellOrigin)window.parent.postMessage({kind:'pso-tab-active',tab:state.tab},shellOrigin);
+function setOfficeStep(step,message='') {
+  officeForm.hidden=step!=='enroll';
+  officeMount.hidden=step!=='ready';
+  officeProblem.hidden=step!=='problem';
+  reloadOffice.hidden=step!=='ready';
+  deviceStatus.hidden=step!=='pending';
+  deviceStatus.textContent=step==='pending'?message:'';
+  document.getElementById('problemText').textContent=step==='problem'?message:'';
+  officeError.textContent=step==='enroll'?message:'';
 }
-if(inOwnerShell)window.addEventListener('message',e=>{
-  if(e.source!==window.parent||!/^https:\/\/(?:[a-z0-9-]+-)?script\.googleusercontent\.com$/.test(e.origin))return;
-  if(e.data?.kind!=='pso-tab-open'||!['me','all','wish','files'].includes(e.data?.tab))return;
-  const init=!shellOrigin;
-  shellOrigin=e.origin;
-  tabsWrap.hidden=true;setTabsH();
-  if(init&&!state.me&&C.organizer)state.me=C.organizer;
-  if(init||state.tab!==e.data.tab){
-    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
-    state.tab=e.data.tab;state.picking=false;
-    render();badge();
-  }else syncShell();
-});
-
-function officeCard() {
-  if (inOwnerShell || privateOffice || !C.organizer || state.me!==C.organizer || state.picking) return '';
-  return `<button class="entry office" type="button" data-act="office-pair"><span class="entry-icon">${symbol('lock')}</span><span class="entry-label"><b>Подключить кабинет ЕЮ</b></span>${symbol('right')}</button>`;
+function forgetEditor() {
+  officeSequence++;
+  editor?.destroy();editor=null;
+  officeMount.replaceChildren();
+  officeCode.value='';officeY=0;officeCheck=0;
+  device=null;backFromSleep=false;
+  setOfficeStep('pending','Проверяю подключение…');
 }
-async function connectOffice(value, init) {
-  const dest = await pinnedOffice(value.trim()).catch(()=>'');
-  if (!dest) {
-    if (!init) document.getElementById('pairError').textContent = 'Не удалось сверить ссылку. Вставьте адрес кабинета из личного файла ЕЮ.';
-    else if (activation !== null) toast('Ссылка кабинета не прошла проверку.');
-    return false;
+function leaveOffice(){
+  if(!inOffice())return;
+  officeY=main.scrollTop;
+  officePage.hidden=true;view.hidden=false;officeCode.value='';
+  document.body.classList.remove('office-open');
+  resetTitle();
+}
+function officeFailure(e){
+  const messages={
+    INVALID_CODE:'Проверьте все 16 цифр. Код действует 10 минут и подходит для одного устройства.',
+    NO_REPLIES:'Нет ответа. Проверьте связь и повторите проверку.',
+    BUSY:'Кабинет занят. Повторите через несколько секунд.',
+    CLOCK:'Проверьте дату и время на устройстве.',
+    DEVICE_STORAGE:'На этом устройстве недоступно защищённое хранилище. Откройте приложение с экрана «Домой».',
+    SIGNATURE:'Не удалось проверить ответ. Обновите данные.',
+    DISCONNECTED:'Для кабинета ЕЮ нужен интернет. Сохранённые графики доступны внизу, в разделе «График».'
+  };
+  return messages[e.message]||'Не удалось открыть кабинет. Повторите попытку.';
+}
+async function denyPhone(old){
+  if(!old||device?.id!==old.id)return;
+  forgetEditor();
+  setOfficeStep('enroll','Устройство отключено. Для входа нужен новый код.');
+  await mobileOffice.discard(old).catch(()=>{});
+}
+async function bindEditor(key){
+  const api=async(method,...args)=>{
+    if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
+    try{
+      const value=await mobileOffice.call(key,method,...args);
+      if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
+      officeCheck=Date.now();return value;
+    }catch(e){if(e.message==='DEVICE_DENIED')await denyPhone(key);throw e}
+  };
+  if(!editor){
+    const node=document.createElement('div');
+    officeMount.replaceChildren(node);
+    editor=createDutyEditor(node,api,main,reloadOffice);
+    setOfficeStep('ready');
+    await editor.start();
+  }else{
+    setOfficeStep('ready');
+    if(!editor.busy()&&!editor.editing()&&Date.now()-editor.loadedAt()>60000)await editor.refresh();
   }
-  privateOffice = dest;
-  if (!init || activation !== null) {
-    store.set(OFFICE_KEY, dest);
-    state.me = C.organizer; state.tab='me'; state.picking=false;
-    store.set('dezh:me',state.me); store.set('dezh:tab',state.tab);
-    render(); badge();
-    toast(store.get(OFFICE_KEY) === dest ? 'Кабинет ЕЮ подключён на этом устройстве' : 'Кабинет подключён только на время сеанса');
-  } else if (state.me === C.organizer) {
-    document.getElementById('officeEntry')?.remove();
-    syncOfficeTab();moveLens();
+}
+async function openOffice() {
+  if(!isOrganizer()||state.tab!=='me')return;
+  const returning=inOffice();
+  if(!returning){
+    officePage.hidden=false;view.hidden=true;
+    document.body.classList.add('office-open');
+    resetTitle();main.scrollTop=officeY;
+    if(!officeY)document.getElementById('officeTitle').focus({preventScroll:true});
+    if(officePage.animate&&!userReducedMotion())officePage.animate(
+      [{opacity:.72,transform:'translateX(9px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease-out'});
   }
-  return true;
+  if(enrolling)return;
+  const n=++officeSequence;
+  if(device&&editor&&!backFromSleep&&Date.now()-officeCheck<60000){
+    setOfficeStep('ready');main.scrollTop=officeY;return;
+  }
+  setOfficeStep('pending','Проверяю подключение…');
+  try{
+    const key=await mobileOffice.read();
+    if(n!==officeSequence||!isOrganizer())return;
+    if(!key){
+      if(editor)forgetEditor();
+      setOfficeStep('enroll');return;
+    }
+    if(device?.id!==key.id&&editor){forgetEditor();return openOffice()}
+    device=key;
+    if(editor){
+      const value=await mobileOffice.call(key,'probe');
+      if(n!==officeSequence||!isOrganizer())return;
+      if(!value?.active)throw Error('DEVICE_DENIED');
+      officeCheck=Date.now();
+    }
+    backFromSleep=false;
+    await bindEditor(key);
+    if(inOffice()&&n===officeSequence&&officeY)main.scrollTop=officeY;
+  }catch(e){
+    if(n!==officeSequence)return;
+    if(e.message==='DEVICE_DENIED')await denyPhone(device);
+    else setOfficeStep('problem',officeFailure(e));
+  }
 }
 function setupOffice() {
-  const d = document.getElementById('officeDialog');
-  const input = document.getElementById('pairLink');
-  document.getElementById('connectOffice').onclick = async () => {
-    if (await connectOffice(input.value,false)) d.close();
+  officeForm.onsubmit=async e=>{
+    e.preventDefault();
+    if(enrolling||!isOrganizer()||!inOffice())return;
+    const code=officeCode.value.replace(/[\s-]/g,'');
+    if(!/^\d{16}$/.test(code)){officeError.textContent=officeFailure(Error('INVALID_CODE'));officeCode.focus();return}
+    officeCode.blur();officeCode.value='';
+    const n=++officeSequence;
+    enrolling=true;setOfficeStep('pending','Подключаю устройство…');
+    try{
+      const key=await mobileOffice.enroll(code);
+      if(n!==officeSequence||!isOrganizer())return;
+      device=key;store.del(OFFICE_KEY);
+      await bindEditor(key);
+    }catch(e){
+      if(n===officeSequence)setOfficeStep(e.message==='INVALID_CODE'?'enroll':'problem',officeFailure(e));
+    }finally{enrolling=false}
   };
-  d.addEventListener('close',()=>{input.value='';document.getElementById('pairError').textContent='';});
-  document.getElementById('forgetOffice').onclick=()=>{
-    if (!window.confirm('Убрать ссылку на кабинет с этого устройства? Ваши графики останутся в Google.')) return;
-    store.del(OFFICE_KEY);privateOffice='';wishInfo.close();render(true);
+  officeCode.addEventListener('input',()=>{officeError.textContent=''});
+  document.getElementById('retryOffice').onclick=openOffice;
+  document.getElementById('officeBack').onclick=()=>{
+    leaveOffice();main.scrollTop=0;
+    document.getElementById('officeEntry')?.focus({preventScroll:true});
   };
-  if(inOwnerShell)return;
-  const stored=activation || store.get(OFFICE_KEY);
-  if (stored) void connectOffice(stored,true);
+  document.getElementById('forgetOffice').onclick=async e=>{
+    if(enrolling||editor?.busy()){wishInfo.close();toast('Дождитесь ответа кабинета');return}
+    if(!isOrganizer()||!device||!confirm('Отключить это устройство от ЕЮ? Для входа понадобится новый код. Несохранённые правки будут потеряны.'))return;
+    const b=e.currentTarget;b.disabled=true;
+    try{
+      const old=device;
+      try{if(!(await mobileOffice.call(old,'revoke'))?.revoked)throw Error('NO_REPLIES')}
+      catch(error){if(error.message!=='DEVICE_DENIED')throw error}
+      await mobileOffice.discard(old);
+      leaveOffice();forgetEditor();store.del(OFFICE_KEY);
+      wishInfo.close();render();toast('Устройство отключено');
+    }catch{wishInfo.close();toast('Отключение не подтверждено. Повторите или отключите устройство в закрытом кабинете Google.')}
+    finally{b.disabled=false}
+  };
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      if(editor){backFromSleep=true;if(inOffice()){officeY=main.scrollTop;officeMount.style.visibility='hidden'}}
+    }else{
+      if(inOffice()&&editor&&backFromSleep&&!enrolling)void openOffice();
+      officeMount.style.visibility='';
+    }
+  });
+  if(activation!==null&&window.top===window)void pinnedOffice(activation).then(url=>{
+    if(!url){toast('Ссылка кабинета не прошла проверку.');return}
+    state.me=C.organizer;state.tab='me';state.picking=false;
+    store.set('dezh:me',state.me);store.set('dezh:tab',state.tab);
+    render();badge();
+  });
 }
+
+
+/*__OFFICE_DEVICE__*/
+/*__OFFICE_EDITOR__*/
 function symbol(name) {
   const paths = {
     lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>',
@@ -780,11 +970,11 @@ function renderMe() {
     <div><strong>${dur(mins)}</strong><small>всего</small></div>
   </div>`:'<p class="lead">В этом месяце дежурств нет.</p>';
   const identity=`<div class="who-row" style="--c:${c}"><span class="avatar" aria-hidden="true">${esc(CODE[id])}</span><h2>${esc(nameOf(id))}</h2><button type="button" class="link" data-act="change">Сменить</button></div>`;
-  const office=!inOwnerShell&&!privateOffice&&state.me===C.organizer?`<div id="officeEntry">${officeCard()}</div>`:'';
+  const office=officeCard();
   return `${identity}
     <div class="home-grid">
       <div class="stack home-next">
-        ${finalAckNotices()}${ackCards()}${hero}${office}
+        ${office}${finalAckNotices()}${ackCards()}${hero}
         <div id="wishEntry">${renderWishEntry()}</div>
       </div>
       <section class="card shifts">${monthBar()}${metrics}
@@ -1535,12 +1725,12 @@ async function shareFile(f) {
   };
   try {
     const rules=document.permissionsPolicy||document.featurePolicy;
-    if (inOwnerShell && rules?.features?.().includes('web-share') && !rules.allowsFeature('web-share')) {
+    if (rules?.features?.().includes('web-share') && !rules.allowsFeature('web-share')) {
       offerSave();return;
     }
     if (navigator.canShare && navigator.share) {
       if (navigator.canShare({files:[f]})) { await navigator.share({files:[f]});return; }
-      if (inOwnerShell) { offerSave();return; }
+      offerSave();return;
     }
   } catch (e) {
     if (e?.name!=='AbortError') offerSave();
@@ -1768,8 +1958,8 @@ function render(keepScroll) {
   const leaveOpen = sameTab && view.querySelector('#daySummary[open]');
   const keepReminders=sameTab&&view.querySelector('details.reminders[open]');
   const restore = sameTab && current && view.contains(current) ? current : null;
-  syncOfficeTab();syncShell();
-  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===state.tab?'page':'false'));
+  if(inOffice()&&(!isOrganizer()||state.tab!=='me'))leaveOffice();
+  navTabs.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===state.tab?'page':'false'));
   moveLens();
   view.dataset.screen = state.tab;
   view.innerHTML = state.tab==='me'?renderMe():state.tab==='all'?renderAll():state.tab==='wish'?renderWish():renderFiles();
@@ -1798,7 +1988,8 @@ function render(keepScroll) {
     const s=document.getElementById('summary');
     if(s)s.textContent=wishText(wKey.slice(-7));
   });
-  main.scrollTop=keepScroll?y:0;
+  if(!inOffice()&&!keepScroll)resetTitle();
+  if(!inOffice())main.scrollTop=keepScroll?y:0;
   if (restore && keepScroll) {
     const next = restore.id ? document.getElementById(restore.id) :
       restore.dataset.act ? [...view.querySelectorAll('[data-act]')].find(b =>
@@ -1882,14 +2073,15 @@ async function send() {
   }
 }
 document.querySelector('.tabs').addEventListener('click', e => {
-  const b = e.target.closest('.tab'); if (!b || b.dataset.tab==='office') return;
+  const b = e.target.closest('.tab'); if (!b) return;
+  leaveOffice();
   state.tab = b.dataset.tab; state.picking = false; store.set('dezh:tab', state.tab); render();
 });
 view.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if(a==='jump'){showDay(b.dataset.k);return;}
-  if(a==='office-pair' && state.me===C.organizer){document.getElementById('officeDialog').showModal();return;}
+  if(a==='office-open'){void openOffice();return;}
   if(a==='checkvotes'){void checkVotes(b.dataset.mk,true);return;}
   if(a==='summary'){
     const el=document.getElementById('wishValidation')||document.getElementById('wishResult');
@@ -1898,7 +2090,11 @@ view.addEventListener('click', e => {
   if(a==='refreshwishes'){void refreshWishSignals(true);return;}
   if(a==='reviewwish'){if(checkWishBeforeSend(selectedWishTarget(siteNow()).mk))toast('В локальном выборе противоречий нет. Серверная заявка не сверена.');return;}
   if (a === 'me') { state.me = b.dataset.id; state.picking = false; store.set('dezh:me', state.me); W = null; wKey = null; anchor=null;state.focus=null;ackNo={}; render(); badge(); ackNotice(); refreshVotes(); return; }
-  if (a === 'change') { state.picking = true; render(); return; }
+  if (a === 'change') {
+    if(enrolling||editor?.busy()){toast('Дождитесь ответа кабинета');return}
+    if(editor?.dirty()&&!confirm('Сменить профиль? Несохранённые правки ЕЮ будут потеряны.'))return;
+    forgetEditor();state.picking=true;render();return;
+  }
   if (a === 'cancelpick') { state.picking = false; render(); return; }
   if (a === 'tab') { state.tab = b.dataset.tab; store.set('dezh:tab', state.tab); render(); return; }
   if (a === 'prev' || a === 'next') { const i = MK.indexOf(state.month) + (a === 'prev' ? -1 : 1); if (MK[i]) {
@@ -2016,7 +2212,11 @@ function openWishInfo(trigger) {
   for (const section of wishInfo.querySelectorAll('[data-info]')) {
     section.hidden = !section.dataset.info.split(' ').some(topic => topics.includes(topic));
   }
-  document.getElementById('forgetOffice').hidden=!(privateOffice && state.me===C.organizer);
+  const disconnect=document.getElementById('forgetOffice');
+  disconnect.hidden=!(device&&isOrganizer());
+  if(isOrganizer()&&!device)mobileOffice.read().then(stored=>{
+    if(stored&&isOrganizer()&&wishInfo.open&&!device){device=stored;disconnect.hidden=false}
+  }).catch(()=>{});
   wishInfoTrigger=trigger;
   if(!wishInfo.open)wishInfo.showModal();
   wishInfo.scrollTop=0;
@@ -2037,7 +2237,7 @@ function refreshActive() {
   const prev=lastDisplay;
   lastDisplay=siteNow();
   if (ymd(lastDisplay)!==ymd(prev)) refreshTimeDisplay(prev);
-  else if ((state.tab==='me'||state.tab==='all') && !Object.keys(ackNo).length &&
+  else if (!inOffice()&&(state.tab==='me'||state.tab==='all') && !Object.keys(ackNo).length &&
            !view.querySelector('input:focus,textarea:focus,select:focus')) render(true);
   void syncTime();
   refreshVotes();
@@ -2069,7 +2269,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   const mine = new Set(texts(document));
   let last = 0, box = null;
   // Не перезагружаем, пока человек заполняет пожелания или телефоны, — тогда только предлагаем обновиться
-  function busy() { try { return document.querySelector('dialog[open]') || state.tab === 'wish' || state.tab === 'files' || Object.keys(ackNo).length || sendingWishes.size || ackBusy.size > 0 || Object.keys(ackNo).length > 0 || Object.values(ackEditing).some(Boolean); } catch (e) { return false; } }
+  function busy() { try { return document.querySelector('dialog[open]') || inOffice() || enrolling || editor?.busy() || editor?.dirty() || state.tab === 'wish' || state.tab === 'files' || Object.keys(ackNo).length || sendingWishes.size || ackBusy.size > 0 || Object.keys(ackNo).length > 0 || Object.values(ackEditing).some(Boolean); } catch (e) { return false; } }
   function toast(text, onUpdate) {
     if (box) box.remove();
     box = document.createElement('div');
@@ -2097,6 +2297,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     document.body.append(box);
   }
   function apply(fresh) {
+    if((editor?.dirty()||editor?.busy()||enrolling)&&!confirm('Обновить приложение? Несохранённые изменения ЕЮ будут потеряны.'))return;
     ss.set(KEY, fresh);
     ss.set(KEY + ':done', '1');
     location.reload();

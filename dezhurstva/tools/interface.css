@@ -14,7 +14,8 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;width:100%;margin:0;overflow:hidden}
-body{display:flex;flex-direction:column;font-weight:475;background:radial-gradient(ellipse 650px 440px at 75% -12%,#0b2b38,transparent 88%);font-variant-numeric:tabular-nums}
+html,body{overscroll-behavior:none}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100dvh;height:var(--frame-h,100dvh);padding-top:env(safe-area-inset-top,0px);font-weight:475;background:radial-gradient(ellipse 650px 440px at 75% -12%,#0b2b38,transparent 88%);font-variant-numeric:tabular-nums}
 body,button,input,textarea,select{font-family:var(--sans)}
 h1,h2,h3,h4,p,ul,dl,dd{margin:0}
 ul{list-style:none;padding:0}
@@ -45,11 +46,18 @@ small,.small,.sub{font-size:.88rem;line-height:1.42}
 .glyph{width:1.22rem;height:1.22rem;flex-shrink:0;vertical-align:middle}
 .wrap{width:100%;max-width:600px;margin-inline:auto}
 main{
-  flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-  padding:env(safe-area-inset-top,0px) max(14px,env(safe-area-inset-right)) calc(var(--tabs-h) + 20px) max(14px,env(safe-area-inset-left));
-  scroll-padding:12px 0 calc(var(--tabs-h) + 14px);scrollbar-color:#37536c transparent;
+  min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  --inset:14px;--start:max(var(--inset),env(safe-area-inset-left,0px));--end:max(var(--inset),env(safe-area-inset-right,0px));
+  padding:0 var(--end) 16px var(--start);
+  scroll-padding:calc(var(--title-h,68px) + 6px) 0 12px;scrollbar-color:#37536c transparent;overflow-anchor:none;
 }
-.top{padding:10px 0 14px}
+.top{margin-inline:calc(-1 * var(--start)) calc(-1 * var(--end));padding:10px var(--end) 14px var(--start);position:sticky;top:0;z-index:8;isolation:isolate;transform:translateY(0)}
+.top::before{content:"";position:absolute;inset:0;z-index:-1;background:#081521;opacity:0;transition:opacity .16s}
+.top.raised::before{opacity:1;box-shadow:0 1px #263e52,0 5px 14px #030a172b}
+.top.tucked{transform:translateY(-105%);pointer-events:none}
+.top.tucked:focus-within{pointer-events:auto}
+@media(orientation:landscape) and (max-height:500px){.top{padding-block:3px 6px}}
+
 .top .wrap,.who-row,.between,.hero-head,.shift-meta,.line,.lh,.info-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .top h1{display:flex;align-items:center;gap:.24em;font-size:min(1.35rem,6.7vw);white-space:nowrap;font-weight:735}
 .top h1 b{font-weight:700;color:var(--mint)}
@@ -74,23 +82,57 @@ main{
 #wishNotice{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
 #wishNoticeLabel{flex:1 1 13em}
 #wishNoticeDismiss{min-width:44px;font-size:1.3rem}
-/* Панель доходит до края экрана. Учитываем зону жестов один раз внутри панели. */
-.tabs-wrap{position:fixed;bottom:0;left:0;right:0;z-index:9;padding:0 max(0px,env(safe-area-inset-right,0px)) 0 max(0px,env(safe-area-inset-left,0px));pointer-events:none}
-nav.tabs{
-  display:grid;grid-template-columns:19fr 24fr 33fr 24fr;position:relative;pointer-events:auto;
-  margin:auto;max-width:580px;padding:5px 5px max(4px,calc(env(safe-area-inset-bottom,0px) - 13px));
-  border:1px solid #365269;border-bottom:0;border-radius:21px 21px 0 0;background:#101f30f7;
-  box-shadow:0 -5px 24px #020c1d50;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+/* Подвал входит в сетку экрана и не перекрывает прокрутку. Отступ
+   для индикатора Домой входит в саму панель ровно один раз. */
+.tabs-wrap{
+  position:relative;z-index:9;background:#101f30;
+  padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
+  box-shadow:0 -1px #365269,0 -6px 20px #030b161f;
 }
-.tab{position:relative;z-index:1;min-width:0;min-height:52px;font-family:inherit;line-height:1.19;border:0;cursor:pointer;background:transparent;color:var(--text-2);font-size:min(.835rem,4.03vw);font-weight:590;letter-spacing:-.015em;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:4px 0;border-radius:16px;white-space:nowrap}
-.tab svg{width:1.36rem;height:1.36rem}
+nav.tabs{
+  --edge:max(2px,calc(env(safe-area-inset-bottom,0px) - 15px));
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;
+  margin:0 auto;max-width:640px;padding:4px 0 var(--edge);overflow:clip;background:#101f30;
+}
+.tab{
+  position:relative;z-index:1;width:100%;min-width:0;min-height:50px;font-family:inherit;
+  line-height:1.22;border:0;cursor:pointer;background:transparent;color:var(--text-2);
+  font-size:min(.835rem,3.79vw);font-weight:590;letter-spacing:-.018em;
+  display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;
+  padding:4px 0;border-radius:14px;white-space:nowrap;touch-action:manipulation;
+}
+.tab svg{width:1.35rem;height:1.35rem;pointer-events:none}
 .tab[aria-current=page]{color:#99ffe6;font-weight:670}
-nav.tabs.with-office{grid-template-columns:16fr 21fr 15fr 29fr 19fr}
-.with-office .tab{font-size:min(.835rem,3.97vw)}
 .tab:focus-visible{outline:3px solid #a9d0ff;outline-offset:-2px}
-.lens{position:absolute;pointer-events:none;inset:5px auto max(4px,calc(env(safe-area-inset-bottom,0px) - 13px)) 5px;width:var(--active-width,20%);border-radius:16px;background:#1b454b;transform:translateX(var(--active-left,0px));transition:transform .29s var(--ease),width .29s var(--ease)}
-@media(min-width:781px){nav.tabs{max-width:610px}.tab{min-height:56px}}
+.lens{
+  position:absolute;pointer-events:none;inset:4px auto var(--edge) 3px;
+  width:calc(25% - 6px);transform:translateX(calc((100% + 6px) * var(--tab-index,0)));transition:transform .26s var(--ease)
+}
+.lens::before{content:"";display:block;height:100%;margin-inline:3px;border-radius:14px;background:#1b454b}
+@media(min-width:781px){.tab{min-height:56px}}
+@media(orientation:landscape) and (max-height:500px){
+  nav.tabs{max-width:none}
+  .tab{min-height:44px;flex-direction:row;gap:6px;font-size:min(.85rem,2.08vw)}
+  .tab svg{width:1.18em;height:1.18em;flex-shrink:0}
+}
+
 .badge{position:absolute;top:5px;left:calc(50% + 7px);width:12px;height:12px;border-radius:50%;background:var(--warn);border:2px solid #122335}
+/* Один экран профиля, та же панель остаётся видимой в кабинете. */
+.office-open #wishNotice{display:none}
+#officeEntry{min-height:56px;padding:8px 15px;background:#112339;border-color:#325069}
+#officeEntry .entry-icon{height:36px;width:36px;border-radius:12px}
+#officePage{max-width:1030px}
+.office-toolbar{display:grid;align-items:center;grid-template-columns:1fr auto 1fr;gap:4px;min-height:46px;margin:0 0 8px}
+.office-toolbar h2{font-size:min(1.18rem,5.25vw);text-align:center}
+.office-toolbar h2:focus{outline:none}
+#officeBack{justify-self:start;gap:0;font-size:min(.96rem,4.5vw)}
+#officeBack svg{margin-left:-6px}
+#cycleReload{justify-self:end;color:var(--mint);font-size:1rem}
+#phoneForm,#officeProblem,#deviceStatus{max-width:520px;margin:10px auto 0}
+#deviceStatus{padding:15px 0;text-align:center}
+#pairCode{font-size:clamp(16px,4.55vw,22px);letter-spacing:.025em;text-align:center;font-variant-numeric:tabular-nums}
+#pairError:empty{display:none}
+@media print{#officePage{display:none!important}}
 /* Мои дежурства */
 .who-row{padding-inline:3px;gap:10px;flex-wrap:wrap;container-type:inline-size}
 .who-row h2,.who-row>b{font-size:1.19rem;margin-right:auto;font-weight:700}
@@ -323,7 +365,7 @@ details[open]{padding-bottom:16px}
   .calendar-layout .day{min-height:65px}
   .hero{padding:22px}
   .hero .date{font-size:min(2.5rem,8.8cqi)}
-  .top{padding:19px 0}
+  .top{padding-block:19px}
   .top h1{font-size:1.55rem}
   .card:not(.hero,details){padding:20px}
   .print-options{margin-top:calc(1.6rem + var(--space))}
@@ -340,8 +382,8 @@ details[open]{padding-bottom:16px}
 }
 @media(max-width:370px){
   :root{--space:11px;--corner:17px}
-  main{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
-  .top{padding:8px 1px 10px}
+  main{--inset:10px}
+  .top{padding-block:8px 10px}
   .card,.entry{padding:13px}
   .calendar-card{padding:10px 7px}
   .hero{padding:15px}

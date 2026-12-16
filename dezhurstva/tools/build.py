@@ -193,6 +193,13 @@ def main(artifact_months=None):
     tpl = (ROOT / "tools" / "template.html").read_text()
     tpl = tpl.replace("/*__INTERFACE__*/", (ROOT / "tools" / "interface.css").read_text())
 
+    # Keep the editor inside the same installed app. Inputs and credentials never enter the build.
+    tpl = tpl.replace("/*__OFFICE_DEVICE__*/", (ROOT / "tools" / "device.js").read_text())
+    tpl = tpl.replace("/*__OFFICE_EDITOR__*/", (ROOT / "tools" / "office.js").read_text())
+    office = (ROOT / "tools" / "office.html").read_text()
+    office = office.replace("/*__OFFICE_CSS__*/", (ROOT / "tools" / "office.css").read_text())
+    tpl = tpl.replace("<!--__OFFICE_CONTENT__-->", office)
+
     def page(pdf):
         payload = json.dumps({**data, "colors": COLORS, "cal": cal, "files": files, "pdf": pdf,
                               "config": {"form": config.get("form", {}), "deadline": config.get("deadline", 15),
