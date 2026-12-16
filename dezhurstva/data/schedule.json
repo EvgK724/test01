@@ -483,11 +483,16 @@
     ],
     "confirmed": [],
     "disagreed": 0,
-    "agreedCount": 0,
-    "receiptIds": [],
-    "digest": "e3fc8b8e7c8727f3feaa28c7c2a8791b95eb68695038f37b78866e6aacab70d1"
+    "agreedCount": 3,
+    "receiptIds": [
+     "25cbd24b-fadf-4442-a472-31731a132346",
+     "94a24512-475b-4863-aa70-77c4e7a7d3d9",
+     "ec9b9501-7c69-4ef8-b648-279e76788076"
+    ],
+    "digest": "e3fc8b8e7c8727f3feaa28c7c2a8791b95eb68695038f37b78866e6aacab70d1",
+    "checkedAt": "2026-12-16T17:07:22.792Z"
    }
   }
  },
- "updated": "2026-12-16T11:49:24Z"
+ "updated": "2026-12-16T17:07:23.381133Z"
 }
