@@ -37,7 +37,7 @@ function app() {
     block('function awaitingOwner(', 'async function checkVotes('),
     block('function ackKey(', 'function pendingAcks('),
     block('function validateWishDraft(', 'function wishDraftErrors('),
-    block('function pubFile(', 'function shareFile(')
+    block('function pubFile(', 'async function shareFile(')
   ].join('\n'), ctx);
   return ctx;
 }
@@ -157,4 +157,28 @@ test('Paired owner tab requires a matching private URL and selection', async()=>
   assert(source.includes('state.me===C.organizer&&!state.picking'));
   assert(!source.includes('Екатеринбург'));
   assert(!source.includes('target="_blank" rel="noopener noreferrer">\u0024{inside}'));
+});
+
+test('File sharing falls back only with a second gesture. Cancellation stays private.',async()=>{
+ const dlg={open:false,showModal(){this.open=true},close(){this.open=false;this.onclose?.()}};
+ const save={},hint={},ui={saveFileDialog:dlg,saveFileNow:save,saveFileHint:hint};
+ let written=0;
+ const navigator={canShare:()=>true,share:async()=>{throw {name:'AbortError'}}};
+ const document={getElementById:id=>ui[id],body:{append(){}},
+   createElement:()=>({click(){written++},remove(){}})};
+ const ctx={document,navigator,inOwnerShell:true,URL:{createObjectURL:()=>'blob:local',revokeObjectURL(){}},setTimeout:fn=>fn()};
+ vm.runInNewContext(block('async function shareFile(', 'let orgOpen ='),ctx);
+ const pdf={type:'application/pdf',name:'demo.pdf'};
+ await ctx.shareFile(pdf);
+ assert.equal(dlg.open,false);assert.equal(written,0);
+ navigator.share=async()=>{throw {name:'NotAllowedError'}};
+ await ctx.shareFile(pdf);
+ assert.equal(dlg.open,true);assert.equal(save.textContent,'Сохранить PDF');
+ assert.equal(written,0);dlg.close();
+ assert.equal(save.onclick,null);
+ navigator.canShare=()=>false;await ctx.shareFile({name:'demo.xlsx'});
+ assert.equal(dlg.open,true);assert.equal(save.textContent,'Сохранить Excel');
+ assert.equal(written,0);save.onclick();assert.equal(dlg.open,false);assert.equal(written,1);
+ navigator.canShare=()=>{throw {name:'SecurityError'}};
+ await ctx.shareFile(pdf);assert.equal(dlg.open,true);dlg.close();assert.equal(written,1);
 });

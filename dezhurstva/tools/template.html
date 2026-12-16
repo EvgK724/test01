@@ -50,6 +50,13 @@
     <button class="link" type="button" id="ackLater">Позже</button>
   </div>
 </dialog>
+<dialog id="saveFileDialog" class="info-dialog" aria-labelledby="saveFileTitle" aria-describedby="saveFileHint">
+  <header><h2 id="saveFileTitle">Файл готов</h2><form method="dialog"><button class="icon-btn" aria-label="Закрыть" autofocus>×</button></form></header>
+  <div class="info-body">
+    <p id="saveFileHint"></p>
+    <button class="btn primary" type="button" id="saveFileNow">Сохранить</button>
+  </div>
+</dialog>
 <dialog id="officeDialog" class="info-dialog" aria-labelledby="officeTitle">
   <header><h2 id="officeTitle">Кабинет ЕЮ</h2><form method="dialog"><button class="icon-btn" aria-label="Закрыть">×</button></form></header>
   <div class="info-body">
@@ -1504,13 +1511,42 @@ function pubFile(mk, kind) {
   if (!workMonth(mk) || !D.files?.[mk]) throw Error('Сначала требуется утверждение ЕЮ');
   return kind === 'pdf' ? [`files/${mk}.pdf?v=${D.pdf[mk].v}`, fileName(mk, false, 'pdf'), 'application/pdf'] : [D.files[mk], fileName(mk, false, 'xlsx'), XLSX_TYPE];
 }
-function shareFile(f) {
-  if (navigator.canShare && navigator.canShare({ files: [f] })) {
-    return navigator.share({ files: [f] }).catch(e => { if (e.name === 'NotAllowedError') toast('Файл готов — нажмите кнопку ещё раз'); });
+async function shareFile(f) {
+  // Системное меню вызывается сразу из нажатия. Отмена никогда не скачивает
+  // файл, особенно если в нём есть добавленные на устройстве телефоны.
+  const download=()=>{
+    const u=URL.createObjectURL(f),link=document.createElement('a');
+    link.href=u;link.download=f.name;document.body.append(link);
+    try { link.click(); }
+    finally { link.remove();setTimeout(()=>URL.revokeObjectURL(u),60000); }
+  };
+  const offerSave=()=>{
+    const dlg=document.getElementById('saveFileDialog');
+    if(dlg.open)return;
+    const pdf=f.type==='application/pdf';
+    const save=document.getElementById('saveFileNow');
+    save.textContent=pdf?'Сохранить PDF':'Сохранить Excel';
+    document.getElementById('saveFileHint').textContent=pdf?
+      'Для печати откройте сохранённый PDF и выберите «Поделиться» → «Напечатать».':
+      'Сохраните таблицу и откройте её в Excel или «Файлах».';
+    save.onclick=()=>{dlg.close();download();};
+    dlg.onclose=()=>{save.onclick=null;dlg.onclose=null;};
+    dlg.showModal();
+  };
+  try {
+    const rules=document.permissionsPolicy||document.featurePolicy;
+    if (inOwnerShell && rules?.features?.().includes('web-share') && !rules.allowsFeature('web-share')) {
+      offerSave();return;
+    }
+    if (navigator.canShare && navigator.share) {
+      if (navigator.canShare({files:[f]})) { await navigator.share({files:[f]});return; }
+      if (inOwnerShell) { offerSave();return; }
+    }
+  } catch (e) {
+    if (e?.name!=='AbortError') offerSave();
+    return;
   }
-  const u = URL.createObjectURL(f), l = document.createElement('a');   // без меню «Поделиться» (компьютер) — просто скачать
-  l.href = u; l.download = f.name; document.body.append(l); l.click(); l.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 60000);
+  download();
 }
 let orgOpen = false;
 function renderFiles() {
