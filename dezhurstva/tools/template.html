@@ -529,10 +529,24 @@ appTitle.addEventListener('focusin',e=>{
 
 function monthBar() {
   const i = MK.indexOf(state.month), st = D.months[state.month] ? statusPills(state.month) : '';
+  const choices=MK.slice().reverse().map(mk=>{
+    const label=D.months[mk].status==='preliminary'?'Предварительный':'Рабочий';
+    return `<option value="${esc(mk)}" ${mk===state.month?'selected':''}>${esc(monthTitle(mk))} · ${label}</option>`;
+  }).join('');
   return `<div class="mbar"><button type="button" data-act="prev" aria-label="Предыдущий месяц" ${i <= 0 ? 'disabled' : ''}>‹</button>
-    <h2>${esc(monthTitle(state.month))}</h2>
+    <div class="month-picker">
+      <h2>${esc(monthTitle(state.month))}</h2>
+      ${MK.length>1?`${symbol('right')}<select id="scheduleMonth" data-month-picker aria-label="Выбрать месяц графика">${choices}</select>`:''}
+    </div>
     <button type="button" data-act="next" aria-label="Следующий месяц" ${i >= MK.length - 1 ? 'disabled' : ''}>›</button></div>
-    ${st ? `<div class="status">${st}</div>` : ''}`;
+    ${st ? `<div class="status" role="status">${st}</div>` : ''}`;
+}
+function selectScheduleMonth(mk) {
+  if (!MK.includes(mk)||mk===state.month) return;
+  state.month=mk;
+  const now=siteNow();
+  state.sel=(state.focus && myKeys(state.focus,mk)[0]) || (mkOf(now)===mk?ymd(now):mk+'-01');
+  render(true);
 }
 
 // ---------- Согласование предварительного графика ----------
@@ -853,8 +867,8 @@ function statusPills(mk) {
   const M = D.months[mk];
   if (M.status === 'preliminary' && M.confirm) {
     const c = M.confirm;
-    if (mk >= C.ownerCycle && awaitingOwner(c)) return `<span class="pill pre">Ждёт утверждения ЕЮ</span><span class="pill">Согласны все ${c.need.length}</span>`;
-    return `<span class="pill pre">Предварительный${M.version > 1 ? ' · версия ' + M.version : ''}</span><span class="pill">согласий ${agreedCount(c)} из ${c.need.length}</span>`;
+    const progress=mk>=C.ownerCycle && awaitingOwner(c)?'Все согласны · ждём ЕЮ':`согласий ${agreedCount(c)} из ${c.need.length}`;
+    return `<span class="pill pre">Предварительный${M.version > 1 ? ' · версия ' + M.version : ''}</span><span class="pill">${progress}</span>`;
   }
   return M.status === 'final' ? '<span class="pill fin">Рабочий</span>' + (M.confirm && M.confirm.reviewRequired ? '<span class="pill pre" role="status">Есть новое замечание — требуется проверка ЕЮ</span>' : '') : '';
 }
@@ -1059,7 +1073,7 @@ function renderAll() {
   const views=[['grid','Календарь'],['list','Список'],['load','Нагрузка']];
   const active = M.status === 'preliminary';
   const versions = PRE.filter(k=>k!==mk).map(k=>`<button type="button" class="entry review" data-act="ackview" data-mk="${k}">
-      <span class="entry-icon">${symbol('calendar')}</span><span class="entry-label"><b>${esc(monthTitle(k))}</b><small>${awaitingOwner(D.months[k].confirm)?'Ожидает утверждения ЕЮ':'На согласовании · открыть'}</small></span>${symbol('right')}</button>`).join('');
+      <span class="entry-icon">${symbol('calendar')}</span><span class="entry-label"><b>${esc(monthTitle(k))}</b><small>${awaitingOwner(D.months[k].confirm)?'Предварительный · ждём ЕЮ':'Предварительный · открыть'}</small></span>${symbol('right')}</button>`).join('');
   const canRespond=active&&M.confirm.need.includes(state.me);
   const replied=canRespond&&(ackState(mk).done||ackState(mk).pending||awaitingOwner(M.confirm));
   const reminder=!active?'':!state.me?'<button type="button" data-act="tab" data-tab="me" class="review-note link">Выбрать фамилию для ответа</button>':
@@ -2076,6 +2090,7 @@ function revealSelection() {
   if (bottom>limit) main.scrollBy({top:bottom-limit,behavior:scrollMode()});
 }
 view.addEventListener('change',e=>{
+  if (e.target.id==='scheduleMonth') return selectScheduleMonth(e.target.value);
   if (e.target.id==='doctorFilter') {
     state.focus=e.target.value||null;
     if(state.focus)state.sel=myKeys(state.focus,state.month)[0]||null;
@@ -2165,9 +2180,9 @@ view.addEventListener('click', async e => {
   }
   if (a === 'cancelpick') { state.picking = false; render(); return; }
   if (a === 'tab') { state.tab = b.dataset.tab; store.set('dezh:tab', state.tab); render(); return; }
-  if (a === 'prev' || a === 'next') { const i = MK.indexOf(state.month) + (a === 'prev' ? -1 : 1); if (MK[i]) {
-    state.month = MK[i]; state.sel=mkOf(siteNow())===state.month?ymd(siteNow()):state.month+'-01'; render(true);
-  } return; }
+  if (a === 'prev' || a === 'next') {
+    selectScheduleMonth(MK[MK.indexOf(state.month)+(a==='prev'?-1:1)]);return;
+  }
   if (a === 'focus') { state.focus = b.dataset.id || null; if(state.focus) state.sel=myKeys(state.focus,state.month)[0] || null; render(true); return; }
   if (a === 'view') { state.view = b.dataset.v; store.set('dezh:view', state.view); render(true); return; }
   if (a === 'day') { state.sel=b.dataset.k; render(true); revealSelection(); return; }

@@ -210,7 +210,12 @@ nav.tabs{
 .office .entry-icon{background:#223855;color:#aacfff}
 .review .entry-icon{background:#40362e;color:var(--warn)}
 .mbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
-.mbar h2{font-size:1.19rem;text-align:center}
+.mbar h2{font-size:1.19rem;text-align:center;min-width:0;overflow-wrap:normal;line-height:1.16}
+.month-picker{position:relative;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-radius:12px}
+.month-picker .glyph{width:16px;height:16px;flex:none;color:var(--mint);transform:rotate(90deg)}
+.month-picker select{position:absolute;inset:0;width:100%;max-width:100%;height:100%;margin:0;padding:0;border:0;overflow:hidden;text-overflow:ellipsis;-webkit-appearance:none;appearance:none;opacity:0;cursor:pointer}
+.month-picker:has(:focus-visible){outline:2px solid var(--mint);outline-offset:2px}
+.month-picker:active:has(select){background:#1c354d}
 .mbar button{border-radius:14px;font-size:1.65rem;padding-bottom:.17em}
 .mbar button:disabled{opacity:.35}
 .status{gap:6px;justify-content:center}

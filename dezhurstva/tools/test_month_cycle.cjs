@@ -92,6 +92,19 @@ test('Pages Date is the response time even when the object Age exceeds the recei
   assert.equal(c.wishTarget(c.readClock()).mk,'2027-02');
 });
 
+test('January stays preliminary at unanimity and becomes working only on the final state', () => {
+  const c=app();
+  c.C.ownerCycle=mk;
+  vm.runInContext(block('function statusPills(', 'function monthGen('),c);
+  const before=c.statusPills(mk);
+  assert.match(before,/Предварительный/);
+  assert.match(before,/Все согласны/);
+  assert.doesNotMatch(before,/Рабочий/);
+  c.D.months[mk].status='final';
+  assert.match(c.statusPills(mk),/Рабочий/);
+  assert.doesNotMatch(c.statusPills(mk),/Предварительный/);
+});
+
 test('Reject zero full days on a requested holiday, allow an explicit one', () => {
   const {validateWishDraft} = app();
   const cal = {verified:true, off:[mk+'-03',mk+'-04']};

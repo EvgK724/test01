@@ -18,6 +18,8 @@ class RevisionTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((BASE/'data/schedule.json').read_text())
         self.month = self.data['months']['2026-12']
+        # This fixture exercises one release. Future live months must not change its voters.
+        self.data['months'] = {'2026-12': self.month}
 
 
     def test_ics_folding_keeps_spaces_roundtrip_and_byte_limit(self):
@@ -107,6 +109,25 @@ class RevisionTests(unittest.TestCase):
             self.assertNotIn('подтвердите график',text.lower())
             normalized.append(text.replace(who,'doctor'))
         self.assertEqual(len(set(normalized)),1)
+
+    def test_pending_month_reminds_only_its_own_voters_until_final(self):
+        self.month['status'] = 'final'
+        january = copy.deepcopy(self.month)
+        january.update(status='preliminary', title='Январь 2027', version=2)
+        january['confirm'].update(version=2, published='2026-12-16T05:00:00Z',
+                                  need=['klepikov'], confirmed=[], agreedCount=0)
+        self.data['months']['2027-01'] = january
+
+        def reminders(who):
+            return build.ack_events(self.data, who, self.data['tz'], '20261216T120000Z')
+
+        events = reminders('klepikov')
+        self.assertEqual(events.count('BEGIN:VEVENT'), 1)
+        self.assertIn('UID:ack-2027-01-v2-klepikov@dezhurstva.evgk724.github.io', events)
+        self.assertFalse(any('2026-12' in line for line in events))
+        self.assertEqual(reminders('other'), [])
+        january['status'] = 'final'
+        self.assertEqual(reminders('klepikov'), [])
 
     def test_count_only_final_has_no_ack_reminders(self):
         self.month['status']='final';self.month['confirm'].update(agreedCount=7,confirmed=[])

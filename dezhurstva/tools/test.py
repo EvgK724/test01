@@ -403,6 +403,12 @@ with sync_playwright() as p:
           "из профиля сразу открывается месяц согласования")
     pg.locator('.mbar [data-act="prev"]').click()
     check(pg.evaluate("state.month === '2026-11'"), "в рабочий месяц можно вернуться без перехода на сайт")
+    labels = pg.locator('#scheduleMonth option').all_text_contents()
+    check('Декабрь 2026 · Предварительный' in labels and 'Ноябрь 2026 · Рабочий' in labels,
+          "статус виден при выборе месяца")
+    pg.select_option('#scheduleMonth','2026-12')
+    check(pg.evaluate("state.month === '2026-12'"), "вкладка «График» выбирает предварительный месяц по названию")
+    pg.locator('.mbar [data-act="prev"]').click()
     pg.locator('.mbar [data-act="next"]').click()
     st = text(pg.locator(".status").first)
     check("Предварительный · версия 2" in st and "согласий 1 из 7" in st, f"в «Графике» статус месяца: {st!r}")
