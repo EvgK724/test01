@@ -62,6 +62,36 @@ test('15th to 16th boundary is in UTC+05 and skips existing months', () => {
   assert.equal(wishTarget(last).mk, '2027-02');
 });
 
+test('Pages Date is the response time even when the object Age exceeds the receipt tolerance', async () => {
+  const c = app();
+  let now = Date.parse(iso), local = now, age = 136;
+  Object.assign(c, {
+    Date:class extends Date {static now(){return local}},
+    BASE:'https://example.invalid/duty/', location:{protocol:'https:'}, document:{hidden:false},
+    URL, AbortController, setTimeout, clearTimeout, refreshTimeDisplay(){},
+    fetch:async(url, options)=>{
+      assert.equal(url.href, c.BASE+'data/schedule.json');
+      assert.equal(options.method,'HEAD');
+      assert.equal(options.cache,'no-store');
+      return {ok:true, headers:new Map([['date',new Date(now).toUTCString()],['age',String(age)]])};
+    }
+  });
+  vm.runInContext(block('let timeCorrection =', 'function refreshTimeDisplay(')+'\nthis.readClock=clockNow;',c);
+  await c.syncTime(true);
+  assert.equal(c.readClock(), now);
+  assert(await c.acceptCount(packet,mk,packet.nonce,c.readClock()));
+  assert(!await c.acceptCount({...packet,checkedAt:new Date(now-121000).toISOString()},mk,packet.nonce,c.readClock()));
+
+  delete c.D.months[mk];
+  now = Date.parse('2026-12-15T18:59:59Z');
+  age = 599;
+  local = now+7200000;
+  await c.syncTime(true);
+  assert.equal(c.wishTarget(c.readClock()).mk,mk);
+  local+=1000;
+  assert.equal(c.wishTarget(c.readClock()).mk,'2027-02');
+});
+
 test('Reject zero full days on a requested holiday, allow an explicit one', () => {
   const {validateWishDraft} = app();
   const cal = {verified:true, off:[mk+'-03',mk+'-04']};

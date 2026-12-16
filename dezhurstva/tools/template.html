@@ -215,7 +215,9 @@ async function syncTime(force = false) {
     const age = Number(r.headers.get('age') || 0);
     if (!r.ok || !Number.isFinite(header) || !Number.isFinite(age) || age < 0 || age > 3600 ||
         end < clockRequest || end - clockRequest > 6000) return;
-    const delta = header + age * 1000 + 500 - (end + clockRequest) / 2;
+    // GitHub Pages stamps Date at the edge for each response, even on a HIT.
+    // Age describes the cached file. Adding it can reject fresh votes or close intake early.
+    const delta = header + 500 - (end + clockRequest) / 2;
     const old = siteNow(), oldDiff = timeCorrection;
     timeCorrection = Math.abs(delta) > 15000 ? delta : 0;
     if (Math.abs(oldDiff - timeCorrection) > 10000 || ymd(old) !== ymd(siteNow())) {
