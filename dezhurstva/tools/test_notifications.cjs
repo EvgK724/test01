@@ -3,6 +3,32 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const page='https://example.invalid/test01/dezhurstva/';
+const root=path.join(__dirname,'..');
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));
+const iconSource=size=>manifest.icons.find(icon=>icon.sizes===size+'x'+size).src;
+const revision=require('node:crypto').createHash('sha256')
+  .update(fs.readFileSync(path.join(root,'icon-512.png'))).digest('hex').slice(0,8);
+
+test('Home Screen, app manifest and notifications use the same artwork revision',()=>{
+  const touch='icon-180.png?v='+revision;
+  for(const size of [180,192,512]){
+    const file='icon-'+size+'.png';
+    const png=fs.readFileSync(path.join(root,file));
+    assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16),size);
+    assert.equal(png.readUInt32BE(20),size);
+    assert.equal(png[25],2,'opaque RGB PNG');
+    if(size!==180)assert.equal(iconSource(size),file+'?v='+revision);
+  }
+  for(const file of ['tools/template.html','index.html']){
+    const html=fs.readFileSync(path.join(root,file),'utf8');
+    assert(html.includes('<link rel="apple-touch-icon" sizes="180x180" href="'+touch+'">'));
+  }
+  assert.equal(manifest.display,'standalone');
+  assert.equal(manifest.start_url,'./');
+  assert.equal(manifest.scope,'./');
+});
+
 function runtime(){
   const calls=[],handlers={},windows=[],notifications=[];
   const client=(url,focused=false)=>({url,type:'window',focused,postMessage:m=>calls.push(['message',url,m.type,m.notice?.kind]),focus:async()=>{calls.push(['focus',url])}});
@@ -32,7 +58,7 @@ test('Five announcements show only month and action, with one tag per topic',asy
     assert.equal(o.data.kind,kind);
     assert(!/sensitive|outside|someone|shifts|https?:/.test(o.body+JSON.stringify(o.data)));
     assert.deepEqual(JSON.parse(JSON.stringify(o.data)),packet(kind));
-    assert.equal(o.icon,page+'icon-192.png');
+    assert.equal(o.icon,page+iconSource(192));
   }
   assert.equal(new Set(r.notifications.map(x=>x[1].tag)).size,2);
   assert.match(r.notifications[1][1].body,/Напоминаем/);

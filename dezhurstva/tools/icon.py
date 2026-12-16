@@ -1,41 +1,45 @@
 #!/usr/bin/env python3
-"""Иконка: неоновый голубой календарь с «+» на тёмно-синем фоне → icon-512.png, icon-192.png, icon-180.png (Playwright)."""
-import pathlib
-from playwright.sync_api import sync_playwright
+"""Экспорт размеров для iPhone и уведомлений из готовой квадратной иконки.
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-<defs>
- <radialGradient id="bg" cx="30%" cy="20%" r="95%"><stop offset="0" stop-color="#0D2350"/><stop offset=".55" stop-color="#080E20"/><stop offset="1" stop-color="#05070F"/></radialGradient>
- <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <filter id="glow2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
-<rect width="512" height="512" fill="url(#bg)"/>
-<g filter="url(#glow)" fill="none" stroke="#3BE8FF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
- <rect x="104" y="128" width="304" height="276" rx="44"/>
- <path d="M104 204h304M184 92v68M328 92v68"/>
-</g>
-<g filter="url(#glow2)" stroke="#9FD8FF" stroke-width="28" stroke-linecap="round">
- <path d="M256 250v112M200 306h112"/>
-</g>
-</svg>"""
+Исходник хранится в icon-512.png. После его замены обновите параметр v в
+template.html, manifest.webmanifest и sw.js до указанного значения, затем
+соберите index.html. Адрес запуска приложения остаётся прежним.
+"""
+import hashlib
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+MASTER = ROOT / "icon-512.png"
+
+
+def validate(path, size):
+    contents = path.read_bytes()
+    if (contents[:8] != bytes.fromhex("89504e470d0a1a0a") or
+            contents[16:26] != struct.pack(">IIBB", size, size, 8, 2)):
+        raise ValueError(f"{path.name} — требуется непрозрачный RGB PNG {size}×{size}")
+    return contents
 
 
 def main():
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        pg = b.new_page(viewport={"width": 512, "height": 512})
-        pg.set_content(f"<html><body style='margin:0;background:#05070F'>{SVG}</body></html>")
-        for size in (512, 192, 180):
-            pg.set_viewport_size({"width": 512, "height": 512})
-            pg.screenshot(path=str(ROOT / f"icon-{size}.png"), clip={"x": 0, "y": 0, "width": 512, "height": 512}, scale="css")
-        b.close()
-    from PIL import Image
-    big = Image.open(ROOT / "icon-512.png").convert("RGB")
-    for size in (192, 180):
-        big.resize((size, size), Image.LANCZOS).save(ROOT / f"icon-{size}.png", optimize=True)
-    big.save(ROOT / "icon-512.png", optimize=True)
-    print("→ icon-512.png, icon-192.png, icon-180.png")
+    revision = hashlib.sha256(validate(MASTER, 512)).hexdigest()[:8]
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        for size in (180, 192):
+            out = Path(tmp) / f"icon-{size}.png"
+            if shutil.which("sips"):
+                args = ["sips", "-z", str(size), str(size), MASTER, "--out", out]
+            elif shutil.which("magick"):
+                args = ["magick", MASTER, "-resize", f"{size}x{size}", "-strip", f"PNG24:{out}"]
+            else:
+                raise SystemExit("Нужна утилита sips (macOS) или ImageMagick 7.")
+            subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
+            validate(out, size)
+        for out in Path(tmp).glob("icon-*.png"):
+            out.replace(ROOT / out.name)
+    print(f"icon-180.png, icon-192.png · ?v={revision}")
 
 
 if __name__ == "__main__":
