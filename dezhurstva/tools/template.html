@@ -847,7 +847,10 @@ async function checkVotes(mk,manual=false) {
     voteUpdated.set(mk,Date.now());
     if(changed || manual){
       badge();
-      if(changed && inOffice() && editor?.canRefreshVotes(mk))void editor.refresh(mk);
+      if(changed && inOffice() && editor){
+        if(editor.canRefreshVotes(mk))void editor.refresh(mk);
+        else void editor.refreshPrivateReplies(mk);
+      }
       if(['me','all','files'].includes(state.tab)&&!view.querySelector('textarea:focus, input:focus,select:focus')&&!Object.keys(ackNo).length)render(true);
     }
     if(manual)toast('Ответы проверены');

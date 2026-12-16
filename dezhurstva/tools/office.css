@@ -100,3 +100,19 @@ button{text-align:center}
 #choices .person.reserve[disabled] .reserve-label{color:var(--sub)}
 #choices .reserve .nTag{flex:1 1 auto;min-width:0}
 .reserve-note{margin:10px 0 0;font-size:.94rem;line-height:1.4;color:var(--mint);overflow-wrap:anywhere}
+
+#office .replyJump{
+ display:flex;align-items:center;gap:8px;min-height:48px;width:100%;margin-top:10px;
+ padding:9px 15px;text-align:left;font-size:1rem;font-weight:650;color:#e6f9f6;
+ background:#123339;border:1px solid #32615f;border-radius:16px;
+}
+#office .replyCount{margin-left:auto;white-space:nowrap;color:#96f3de;font-size:.95rem;font-variant-numeric:tabular-nums}
+#office .replyJump::after{
+ content:"";width:8px;height:8px;flex:0 0 8px;border:solid var(--mint);border-width:0 2px 2px 0;
+ transform:translateY(-2px) rotate(45deg);margin-left:5px;
+}
+#doctorReplies:focus{outline:none}
+#doctorReplies:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#office #doctorReplies .replyVersion,#office .voteFreshness:not(:empty){font-size:.92rem;margin:6px 0 12px}
+#office .voteFreshness{color:var(--amber)}
+#office .voteFreshness:empty{display:none}

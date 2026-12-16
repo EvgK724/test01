@@ -192,9 +192,72 @@ function workLoad(el){
    info.textContent=list.join('\n');
  }
 }
+function voteCount(v){
+ return v.people.filter(person=>person.state==='yes').length+' из '+v.people.length;
+}
+function canFinalizeReview(){
+ return !!(!edit&&!checked&&db.status==='preliminary'&&db.checkedAt&&db.canPublish&&
+   db.votes?.ready&&!db.votes.signed&&db.votes.people.length&&db.votes.people.every(p=>p.state==='yes'));
+}
+function voteJump(head){
+ const jump=btn(head,'',()=>{
+   const panel=$('doctorReplies');
+   if(!panel)return;
+   const details=panel.closest('details');
+   if(details)details.open=true;
+   panel.focus({preventScroll:true});
+   panel.scrollIntoView({block:'start',behavior:userReducedMotion()?'auto':'smooth'});
+   if((edit||checked)&&Date.now()-loaded>60000)void refreshPrivateReplies(db.month);
+ },'replyJump');
+ jump.setAttribute('aria-controls','doctorReplies');
+ add(jump,'span','Ответы врачей');
+ const count=add(jump,'span',voteCount(db.votes),'replyCount');
+ count.setAttribute('aria-live','polite');
+ count.setAttribute('aria-label','Согласились '+count.textContent);
+}
+// A background update must not discard local changes or replace the proof used
+// to publish a different version. Only merge replies for the same signed review.
+let readingReplies=false;
+async function refreshPrivateReplies(month){
+ const before=db;
+ if(destroyed||waiting||readingReplies||officePage.hidden||(!edit&&!checked)||
+    before?.month!==month||!before.votes||before.votes.signed||!before.checkedAt)return;
+ const visible=()=>!destroyed&&!waiting&&!officePage.hidden&&db===before&&(edit||checked);
+ readingReplies=true;
+ try{
+   const next=await api('ownerDashboard',month);
+   if(!visible())return;
+   if(!next?.checkedAt||next.status!=='preliminary'||!next.votes||next.votes.signed||
+      next.month!==month||next.version!==before.version||next.ticket!==before.ticket)throw Error('CHANGED');
+   before.votes=next.votes;
+   const panel=$('doctorReplies'),counter=main.querySelector('.replyCount');
+   if(panel&&counter){
+     counter.textContent=voteCount(next.votes);
+     counter.setAttribute('aria-label','Согласились '+counter.textContent);
+     renderVotes(panel);
+   }
+ }catch(e){
+   if(!visible())return;
+   if(/OWNER_REQUIRED|PRIVATE_STORAGE_ACL_REQUIRED|DEVICE_DENIED/.test(String(e?.message||e))){
+     db=null;edit=checked=null;main.replaceChildren();issue.textContent=errorText(e);return;
+   }
+   const notice=main.querySelector('.voteFreshness');
+   if(notice)notice.textContent='Не удалось обновить ответы. Показаны последние данные по версии '+before.version+'.';
+ }finally{readingReplies=false}
+}
 function votes(el){
- const v=db.votes,box=block(el,'lift'),ready=v.people.filter(x=>x.state==='yes').length;
- const h=elRow(box);add(h,'h2','Ответы врачей');add(h,'span',ready+' из '+v.people.length,'marker');
+ const box=block(el,'lift');
+ box.id='doctorReplies';box.tabIndex=-1;box.setAttribute('aria-labelledby','repliesTitle');
+ renderVotes(box);
+}
+function renderVotes(box){
+ const v=db.votes;
+ box.replaceChildren();
+ const h=elRow(box);add(h,'h2','Ответы врачей').id='repliesTitle';add(h,'span',voteCount(v),'marker');
+ if(edit||checked){
+   add(box,'p','Врачи согласуют версию '+db.version+'. Правки видны только вам.','soft replyVersion');
+   add(box,'p','','voteFreshness').setAttribute('role','status');
+ }
  for(const entry of v.people){
    const line=elRow(box,'vote'),r=elRow(line);tag(r,entry.who);
    const states={yes:['Согласие','good'],no:['Есть возражение','bad'],wait:['Нет ответа','soft'],check:['Нужно уточнить','caution']};
@@ -202,8 +265,9 @@ function votes(el){
    if(entry.at)add(line,'small',when(entry.at));
  }
  add(box,'p','Версия '+db.version+'. Врачи выбирают фамилию сами.','tiny');
- if(!checked&&v.ready&&!v.signed&&db.canPublish){
+ if(canFinalizeReview()){
    const b=btn(box,'Утвердить и опубликовать',async()=>{
+    if(!canFinalizeReview()||v!==db.votes)return;
     if(!await ask('Утвердить '+label(db.month).toLowerCase()+'?','Врачи согласились с версией '+db.version+'. Рабочий график появится в приложении, подписках на календарь, Excel и на листе для печати.','Утвердить'))return;
     await taskCycle('Повторно проверяю ответы…',async()=>{
      const result=await api('ownerFinalizeCycle',db.month,v.proof,'APPROVE_AND_PUBLISH');
@@ -468,6 +532,7 @@ function draw(){
  }else if(!d.previousFinal&&status==='draft'){
   add(head,'p','Сначала утвердите предыдущий месяц.','notice');
  }
+ if(d.votes)voteJump(head);
  const layout=elRow(main,'grid-office'),left=elRow(layout,'stack'),right=elRow(layout,'stack');
  if(d.plans.length>1&&!edit&&!checked){
    segmented(left,d.plans.map((p,i)=>[i?'Больше пожеланий':'Ровнее нагрузка',p.matched+' из '+p.wanted+' дат']),index,i=>{index=i;day=0;draw();main.querySelectorAll('.seg button')[i].focus({preventScroll:true})});
@@ -486,13 +551,11 @@ function draw(){
   }
  }
  board(left);
+ if(d.votes){
+  const list=checked&&!edit?more(right,'Ответы по версии '+d.version):right;
+  votes(list);
+ }
  if(!edit){
-  if(d.votes&&!checked)votes(right);
-  if(d.votes&&checked){
-   const earlier=more(right,'Ответы по версии '+d.version);
-   add(earlier,'p','Эти ответы относятся к графику, который сейчас видят врачи.','soft');
-   votes(earlier);
-  }
   if(status==='draft'||checked){
    const warnings=p0().warnings,any=missingRequests().length>0;
    const count=warnings.length+(any?1:0);
@@ -517,6 +580,7 @@ return {
  needsRefresh:()=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&!!db&&!db.checkedAt,
  awaitingRelease:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
    !!db&&(!month||month===db.month)&&(db.status==='queue'||(db.status==='preliminary'&&db.votes?.signed)),
+ refreshPrivateReplies,
  canRefreshVotes:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
    db?.month===month&&db.status==='preliminary'&&!db.votes?.signed,
  destroy(){

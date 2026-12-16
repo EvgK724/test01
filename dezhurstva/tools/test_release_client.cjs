@@ -190,3 +190,36 @@ test('concurrent reads share one refresh and discard replies after a profile cha
   await assert.rejects(read,/DEVICE_DENIED/);
   assert.equal(refreshes.length,1);
 });
+
+test('the published poll stays readable during edits but only the reviewed version can be finalized',async()=>{
+  const src=source('office.js');
+  const block=src.slice(src.indexOf('function voteCount('),src.indexOf('function votes(el)'));
+  const poll={month:'2027-01',version:2,status:'preliminary',ticket:'signed',checkedAt:'current',
+    canPublish:true,votes:{people:[{state:'yes'},{state:'wait'}],ready:false,signed:false}};
+  const answers={people:[{state:'yes'},{state:'yes'}],ready:true,signed:false,proof:'next'};
+  const calls=[],panel={},counter={setAttribute(){}},notice={};
+  const env={db:poll,edit:[0,1],checked:null,waiting:false,destroyed:false,officePage:{hidden:false},
+    $:id=>id==='doctorReplies'?panel:null,main:{querySelector:s=>s==='.replyCount'?counter:notice},
+    api:async(...a)=>{calls.push(a);return env.next},renderVotes:el=>assert.equal(el,panel)};
+  const {canFinalizeReview,refreshPrivateReplies,voteCount}=vm.runInNewContext(block+
+    '\n({canFinalizeReview,refreshPrivateReplies,voteCount})',env);
+  assert.equal(voteCount(poll.votes),'1 из 2');
+  for(const alt of [{version:3},{month:'2027-02'},{checkedAt:null},{ticket:'different'},{status:'final'}]){
+    env.next={...poll,votes:answers,...alt};
+    await refreshPrivateReplies(poll.month);
+    assert.equal(voteCount(poll.votes),'1 из 2');
+    assert(!canFinalizeReview());
+  }
+  env.next={...poll,votes:answers};
+  await refreshPrivateReplies(poll.month);
+  assert.equal(counter.textContent,'2 из 2');
+  assert.deepEqual(env.edit,[0,1]);
+  assert(!canFinalizeReview());
+  env.edit=null;env.checked={vector:[1,0]};
+  assert(!canFinalizeReview());
+  env.checked=null;
+  assert(canFinalizeReview());
+  assert(calls.every(a=>a.length===2&&a[0]==='ownerDashboard'&&a[1]===poll.month));
+  env.db.votes.signed=true;assert(!canFinalizeReview());
+  env.db.votes.signed=false;env.db.votes.people[0].state='no';assert(!canFinalizeReview());
+});
