@@ -342,7 +342,7 @@ function consent(el){
    await taskCycle('Повторно проверяю заявки и смены…',async()=>{
     const result=await api('ownerShareCycle',{month:db.month,action:'SHOW_PRELIMINARY',ticket:db.ticket,revision:db.revision,vector:plan.vector,proof:plan.proof,warningsAccepted:a.checked,publicConsent:b.checked,entries:decisions.map(({entry,s})=>({...entry,kind:s.value}))});
     if(result.status!=='QUEUED_FOR_PRELIMINARY')throw Error('QUEUE_UNCONFIRMED');
-    publish.disabled=true;flash.textContent='Версия в очереди на показ врачам. Дождитесь обновления приложения.';await fetchMonth(db.month);if(!officePage.hidden)scroller.scrollTo(0,0);
+    publish.disabled=true;flash.textContent='Версия в очереди на публикацию.';await fetchMonth(db.month);if(!officePage.hidden)scroller.scrollTo(0,0);
    });
  },'');
  function sync(){publish.disabled=!a.checked||!b.checked||decisions.some(x=>!x.s.value)}
@@ -361,7 +361,8 @@ function draw(){
  add(h,'h2',label(d.month),'month-label');
  const stateText={draft:'Черновик · только вы',queue:'В очереди',preliminary:d.votes?.signed?'Утверждено ЕЮ':d.votes?.ready?'Ждёт утверждения':'На согласовании',final:'Рабочий график'}[status];
  add(h,'span',edit?'Правки':checked?'Личный черновик':stateText,'phase');
- if(status==='queue'||status==='preliminary'&&d.votes?.signed)add(head,'p','Публикация ожидается. Обновите позже.','soft');
+ if(status==='queue'||status==='preliminary'&&d.votes?.signed)
+   add(head,'p','Врачи получат уведомление, когда график появится в приложении.','soft');
  if(!d.checkedAt||(!d.previousFinal&&status==='draft')){
   add(head,'p',!d.checkedAt?'Нет свежих данных. Обновите перед согласованием.':'Сначала утвердите предыдущий месяц.','notice');
  }
@@ -396,8 +397,12 @@ $('cycleReload').onclick=()=>reload(db?.month);
 
 function dirty(){return !!edit&&edit.some((x,i)=>x!==p0().vector[i])}
 return {
- start:()=>reload(), refresh:()=>reload(db?.month), loadedAt:()=>loaded, busy:()=>waiting,
- editing:()=>!!edit,dirty,
+ start:month=>reload(month), refresh:month=>reload(month||db?.month), loadedAt:()=>loaded, busy:()=>waiting,
+ editing:()=>!!edit,dirty,confirming:()=>!!root.querySelector('dialog[open]'),
+ awaitingRelease:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
+   !!db&&(!month||month===db.month)&&(db.status==='queue'||(db.status==='preliminary'&&db.votes?.signed)),
+ canRefreshVotes:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
+   db?.month===month&&db.status==='preliminary'&&!db.votes?.signed,
  destroy(){
   destroyed=true;motionObserver.disconnect();
   for(const d of root.querySelectorAll('dialog[open]'))d.close('no');

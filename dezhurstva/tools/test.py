@@ -358,6 +358,12 @@ with sync_playwright() as p:
     check(pg.is_visible("#ackSheet") and "декабрь 2026 (версия 2)" in pg.inner_text("#ackTitle"), "при открытии — уведомление о предварительном графике")
     check(pg.locator('.tab[data-tab="me"] .badge').count() == 1, "точка на вкладке «Мои»")
     pg.click("#ackOpen")
+    check(pg.url == URL and len(ctx.pages) == 1 and pg.evaluate("state.tab === 'all' && state.month === '2026-12'"),
+          "уведомление открывает предварительный месяц внутри приложения")
+    check(pg.locator(".cal .day").count() == 31, "видны все 31 день до ответа")
+    pg.click('[data-act="reply-here"]')
+    check(pg.evaluate("document.activeElement.dataset.replyMonth === '2026-12'"),
+          "кнопка ведёт к ответу за этот месяц")
     card = text(pg.locator(".ack"))
     check("Согласились 1 из 7" in card and pg.locator(".ack .mine span").count() >= 4, f"карточка: свои дежурства и «согласны 1 из 7» {card[:80]!r}")
     cfg = json.loads((ROOT / "data" / "config.json").read_text())["form"]
@@ -391,7 +397,12 @@ with sync_playwright() as p:
         pg.set_viewport_size({"width": w, "height": 844})
         r, c, sw = hscroll(pg), clipped(pg), split_words(pg)
         check(not r["bad"] and not c and not sw, f"{w}px карточка согласования помещается {r['bad'] or ''} {c or ''} {sw or ''}")
-    pg.click('.tab[data-tab="all"]')
+    pg.click('.tab[data-tab="me"]')
+    pg.click('.ack [data-act="ackview"][data-mk="2026-12"]')
+    check(pg.locator('.mbar [data-act="next"]').is_disabled() and pg.evaluate("state.month === '2026-12'"),
+          "из профиля сразу открывается месяц согласования")
+    pg.locator('.mbar [data-act="prev"]').click()
+    check(pg.evaluate("state.month === '2026-11'"), "в рабочий месяц можно вернуться без перехода на сайт")
     pg.locator('.mbar [data-act="next"]').click()
     st = text(pg.locator(".status").first)
     check("Предварительный · версия 2" in st and "согласий 1 из 7" in st, f"в «Графике» статус месяца: {st!r}")

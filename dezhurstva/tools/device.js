@@ -94,5 +94,17 @@ function deviceService(endpoint) {
   async function discard(credential) {
     if(credential && (await record())?.id===credential.id)await record(null);
   }
-  return {read:()=>record(),discard,enroll,call};
+  // Only authorize a nonce-bound probe of this phone. No private key or
+  // editable dashboard request is shared with the notification service.
+  async function notificationProof(at,nonce,sub) {
+    const key=await record();
+    if(!key?.id||!key.key||key.key.extractable)throw Error('PHONE');
+    const id=key.id;
+    const data=['alerts-owner-v1',id,at,nonce,sub.endpoint,sub.p256dh,sub.auth];
+    const n=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(JSON.stringify(data))))).slice(0,32);
+    const body=JSON.stringify([at,n,'probe',[]]);
+    const mac=hex(new Uint8Array(await crypto.subtle.sign('HMAC',key.key,utf8.encode('request-v2\n'+id+'\n'+body))));
+    return {v:2,id,body,mac};
+  }
+  return {read:()=>record(),discard,enroll,call,notificationProof};
 }

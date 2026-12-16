@@ -19,6 +19,8 @@ dialog{background:#142639;border:1px solid #456078;border-radius:21px;padding:22
 .keys .key b{color:var(--tone)}
 
 .calendar button{min-width:0;grid-template-columns:minmax(0,1fr)}
+.calendar button>b{font-size:min(.87rem,4.17vw);font-weight:610}
+.calendar button .ident{font-size:min(.97rem,4.65vw);font-weight:735;letter-spacing:-.022em}
 .disclosure{padding-block:0}
 .disclosure>summary,.details>summary{cursor:pointer;min-height:48px;line-height:1.35;padding:14px 0;font-size:1rem;font-weight:630}
 .disclosure[open]{padding-bottom:13px}

@@ -615,8 +615,9 @@ async function denyPhone(old){
   forgetEditor();
   setOfficeStep('enroll','Устройство отключено. Для входа нужен новый код.');
   await mobileOffice.discard(old).catch(()=>{});
+  phoneAlerts.revoked();
 }
-async function bindEditor(key){
+async function bindEditor(key,month){
   const api=async(method,...args)=>{
     if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
     try{
@@ -630,13 +631,14 @@ async function bindEditor(key){
     officeMount.replaceChildren(node);
     editor=createDutyEditor(node,api,main,reloadOffice);
     setOfficeStep('ready');
-    await editor.start();
+    await editor.start(month);
   }else{
     setOfficeStep('ready');
-    if(!editor.busy()&&!editor.editing()&&Date.now()-editor.loadedAt()>60000)await editor.refresh();
+    if(!editor.busy()&&!editor.editing()&&(month||Date.now()-editor.loadedAt()>60000))await editor.refresh(month);
   }
 }
-async function openOffice() {
+async function openOffice(month) {
+  if(typeof month!=='string')month=undefined;
   if(!isOrganizer()||state.tab!=='me')return;
   const returning=inOffice();
   if(!returning){
@@ -649,7 +651,7 @@ async function openOffice() {
   }
   if(enrolling)return;
   const n=++officeSequence;
-  if(device&&editor&&!backFromSleep&&Date.now()-officeCheck<60000){
+  if(!month&&device&&editor&&!backFromSleep&&Date.now()-officeCheck<60000){
     setOfficeStep('ready');main.scrollTop=officeY;return;
   }
   setOfficeStep('pending','Проверяю подключение…');
@@ -660,7 +662,7 @@ async function openOffice() {
       if(editor)forgetEditor();
       setOfficeStep('enroll');return;
     }
-    if(device?.id!==key.id&&editor){forgetEditor();return openOffice()}
+    if(device?.id!==key.id&&editor){forgetEditor();return openOffice(month)}
     device=key;
     if(editor){
       const value=await mobileOffice.call(key,'probe');
@@ -669,7 +671,7 @@ async function openOffice() {
       officeCheck=Date.now();
     }
     backFromSleep=false;
-    await bindEditor(key);
+    await bindEditor(key,month);
     if(inOffice()&&n===officeSequence&&officeY)main.scrollTop=officeY;
   }catch(e){
     if(n!==officeSequence)return;
@@ -689,7 +691,7 @@ function setupOffice() {
     try{
       const key=await mobileOffice.enroll(code);
       if(n!==officeSequence||!isOrganizer())return;
-      device=key;store.del(OFFICE_KEY);
+      device=key;store.del(OFFICE_KEY);phoneAlerts.paired();
       await bindEditor(key);
     }catch(e){
       if(n===officeSequence)setOfficeStep(e.message==='INVALID_CODE'?'enroll':'problem',officeFailure(e));
@@ -710,7 +712,7 @@ function setupOffice() {
       try{if(!(await mobileOffice.call(old,'revoke'))?.revoked)throw Error('NO_REPLIES')}
       catch(error){if(error.message!=='DEVICE_DENIED')throw error}
       await mobileOffice.discard(old);
-      leaveOffice();forgetEditor();store.del(OFFICE_KEY);
+      leaveOffice();forgetEditor();store.del(OFFICE_KEY);phoneAlerts.revoked();
       wishInfo.close();render();toast('Устройство отключено');
     }catch{wishInfo.close();toast('Отключение не подтверждено. Повторите или отключите устройство в закрытом кабинете Google.')}
     finally{b.disabled=false}
@@ -723,9 +725,11 @@ function setupOffice() {
       officeMount.style.visibility='';
     }
   });
-  if(activation!==null&&window.top===window)void pinnedOffice(activation).then(url=>{
+  if(activation!==null&&window.top===window)void pinnedOffice(activation).then(async url=>{
     if(!url){toast('Ссылка кабинета не прошла проверку.');return}
+    if(state.me!==C.organizer&&phoneAlerts.active()&&!await phoneAlerts.disconnect())return;
     state.me=C.organizer;state.tab='me';state.picking=false;
+    phoneAlerts.resetProfile();
     store.set('dezh:me',state.me);store.set('dezh:tab',state.tab);
     render();badge();
   });
@@ -736,6 +740,7 @@ function setupOffice() {
 /*__OFFICE_EDITOR__*/
 function symbol(name) {
   const paths = {
+    bell: '<path d="M6 9a6 6 0 0 1 12 0c0 4 1 5 2 7H4c1-2 2-3 2-7ZM10 20a2.5 2.5 0 0 0 4 0"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>',
     right: '<path d="m9 5 7 7-7 7"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
@@ -797,6 +802,7 @@ async function checkVotes(mk,manual=false) {
     voteUpdated.set(mk,Date.now());
     if(changed || manual){
       badge();
+      if(changed && inOffice() && editor?.canRefreshVotes(mk))void editor.refresh(mk);
       if(['me','all','files'].includes(state.tab)&&!view.querySelector('textarea:focus, input:focus,select:focus')&&!Object.keys(ackNo).length)render(true);
     }
     if(manual)toast('Ответы проверены');
@@ -840,7 +846,7 @@ function agreedCount(c) {
   return Number.isInteger(c.agreedCount) && c.agreedCount >= 0 && c.agreedCount <= c.need.length
     ? c.agreedCount : (c.confirmed || []).length;
 }
-function pendingAcks() { return state.me ? PRE.filter(mk => D.months[mk].confirm.need.includes(state.me) && !ackState(mk).done) : []; }
+function pendingAcks() { return state.me ? PRE.filter(mk => D.months[mk].confirm.need.includes(state.me) && !awaitingOwner(D.months[mk].confirm) && !ackState(mk).done) : []; }
 function statusPills(mk) {
   const M = D.months[mk];
   if (M.status === 'preliminary' && M.confirm) {
@@ -851,8 +857,8 @@ function statusPills(mk) {
   return M.status === 'final' ? '<span class="pill fin">Рабочий</span>' + (M.confirm && M.confirm.reviewRequired ? '<span class="pill pre" role="status">Есть новое замечание — требуется проверка ЕЮ</span>' : '') : '';
 }
 function monthGen(mk) { const [y, m] = mk.split('-').map(Number); return MON[m - 1].toLowerCase() + ' ' + y; }
-function ackCards() {
-  return PRE.filter(mk => D.months[mk].confirm.need.includes(state.me)).map(mk => {
+function ackCards(onlyMonth) {
+  return PRE.filter(mk => (!onlyMonth||onlyMonth===mk)&&D.months[mk].confirm.need.includes(state.me)).map(mk => {
     const M = D.months[mk], a = ackState(mk), keys = myKeys(state.me, mk), key = ackKey(mk), busy = ackBusy.has(key);
     const mine = keys.length ? keys.map(k => `<span class="${DAY[k].off ? 'off' : ''}">${DAY[k].d}${NB}${WD[DAY[k].wd]}${DAY[k].off ? ' · сутки' : ''}</span>`).join('') : '<span>дежурств нет</span>';
     let tail;
@@ -860,6 +866,7 @@ function ackCards() {
     else if (ackNo[key]) tail = `<label class="field"><span class="lbl">Что не так?</span>
         <textarea data-acknote="${mk}" maxlength="500" placeholder="Укажите дату и причину">${esc(ackNote[key] || '')}</textarea></label>
       <div class="row2"><button type="button" class="btn no" data-act="acksend" data-mk="${mk}" data-ok="0">Отправить</button><button type="button" class="btn" data-act="ackcancel" data-mk="${mk}">Отмена</button></div>`;
+    else if (awaitingOwner(M.confirm)&&!ackEditing[key]&&!a.done&&!a.pending) tail = `<button type="button" class="link" data-act="ackchange" data-mk="${mk}">Изменить ответ</button>`;
     else if (ackEditing[key] || (!a.done && !a.pending)) tail = `<div class="row2"><button type="button" class="btn primary" data-act="acksend" data-mk="${mk}" data-ok="1">Согласен</button><button type="button" class="btn no" data-act="ackno" data-mk="${mk}">Не согласен</button></div>${ackEditing[key] ? `<button type="button" class="link" data-act="ackcancel" data-mk="${mk}">Отмена</button>` : ''}`;
     else if (a.pending) tail = `<p class="pending ${a.ok ? '' : 'no'}">${a.ok ? 'Вы отправили «Согласен».' : 'Вы отправили «Не согласен»' + (a.note ? ': «' + esc(a.note) + '».' : '.')} Получение пока не подтверждено.</p>
       ${a.transport === 'uncertain' ? '<p class="lead small">Не удалось проверить отправку. Можно повторить тот же ответ.</p>' : ''}
@@ -867,12 +874,12 @@ function ackCards() {
       <button type="button" class="link" data-act="ackchange" data-mk="${mk}">Изменить ответ</button>`;
     else tail = `<p class="done ${a.ok ? '' : 'no'}">${a.ok ? '✓ Ваше согласие учтено.' : 'Ваше несогласие получено.' + (a.note ? ' «' + esc(a.note) + '».' : '')}</p>
       <button type="button" class="link" data-act="ackchange" data-mk="${mk}">Изменить ответ</button>`;
-    return `<section class="card ack"><p class="eyebrow">На согласовании · версия ${M.version}</p>
+    return `<section class="card ack" data-reply-month="${mk}" tabindex="-1" aria-label="Ответ за ${esc(monthGen(mk))}"><p class="eyebrow">На согласовании · версия ${M.version}</p>
       <h2>${esc(M.title)}</h2>
       <p class="lead small">Согласились ${agreedCount(M.confirm)} из ${M.confirm.need.length}. ${awaitingOwner(M.confirm)?'Ждём утверждения ЕЮ.':''}</p>
       <div class="vote-line" role="progressbar" aria-label="Число согласий" aria-valuemin="0" aria-valuemax="${M.confirm.need.length}" aria-valuenow="${agreedCount(M.confirm)}"><i style="width:${agreedCount(M.confirm)*100/M.confirm.need.length}%"></i></div>
       <div class="field"><span class="lbl">Ваши дежурства</span><div class="mine">${mine}</div></div>
-      <button type="button" class="link" data-act="ackview" data-mk="${mk}">Весь график</button>
+      ${onlyMonth?'':`<button type="button" class="link" data-act="ackview" data-mk="${mk}">Весь график</button>`}
       ${tail}
       <button type="button" class="link secondary" data-act="checkvotes" data-mk="${mk}">Проверить ответы</button>
       <small class="lead">Ответ относится только к этой версии. После правок ответьте заново.</small></section>`;
@@ -926,7 +933,7 @@ async function sendAck(mk, ok, retry = false) {
     if (state.me === who) toast('Получение не подтверждено. Можно повторить отправку');
   } finally {
     clearTimeout(timeout); ackBusy.delete(key);
-    if (state.me === who && state.tab === 'me') render(true);
+    if (state.me === who && (state.tab === 'me'||state.tab==='all'&&state.month===mk)) render(true);
     badge();
     if (typeof checkVotes==='function') setTimeout(()=>void checkVotes(mk,true),3000);
   }
@@ -934,8 +941,8 @@ async function sendAck(mk, ok, retry = false) {
 function badge() {
   const b = document.querySelector('.tab[data-tab="me"]');
   let d = b.querySelector('.badge');
-  const need = pendingAcks().length > 0;
-  if (need && !d) { d = document.createElement('span'); d.className = 'badge'; d.setAttribute('aria-label', 'нужно подтвердить график'); b.append(d); }
+  const need = pendingAcks().length > 0 || phoneAlerts.hasNew();
+  if (need && !d) { d = document.createElement('span'); d.className = 'badge'; d.setAttribute('aria-label', 'есть уведомления'); b.append(d); }
   if (!need && d) d.remove();
 }
 function ackNotice() {
@@ -947,7 +954,7 @@ function ackNotice() {
   document.getElementById('ackText').textContent = 'Проверьте свои даты. Подтвердите график или укажите причину несогласия.';
   const sh = document.getElementById('ackSheet');
   if(!sh.open) sh.showModal();
-  document.getElementById('ackOpen').onclick = () => { sh.close(); state.tab = 'me'; state.picking = false; store.set('dezh:tab', 'me'); render(); };
+  document.getElementById('ackOpen').onclick = () => { sh.close(); phoneAlerts.showMonth(mk); };
   document.getElementById('ackLater').onclick = () => { sh.close(); };
 }
 
@@ -1008,8 +1015,10 @@ function renderMe() {
   return `${identity}
     <div class="home-grid">
       <div class="stack home-next">
+        <div id="scheduleAlerts" aria-live="polite">${phoneAlerts.cards()}</div>
         ${office}${finalAckNotices()}${ackCards()}${hero}
         <div id="wishEntry">${renderWishEntry()}</div>
+        <div id="phoneAlerts">${phoneAlerts.control()}</div>
       </div>
       <section class="card shifts">${monthBar()}${metrics}
         ${list?`<ul class="shift-list" aria-label="Ваши смены">${list}</ul>`:''}
@@ -1049,8 +1058,10 @@ function renderAll() {
   const active = M.status === 'preliminary';
   const versions = PRE.filter(k=>k!==mk).map(k=>`<button type="button" class="entry review" data-act="ackview" data-mk="${k}">
       <span class="entry-icon">${symbol('calendar')}</span><span class="entry-label"><b>${esc(monthTitle(k))}</b><small>${awaitingOwner(D.months[k].confirm)?'Ожидает утверждения ЕЮ':'На согласовании · открыть'}</small></span>${symbol('right')}</button>`).join('');
-  const reminder = active ? `<div class="review-note"><p>${awaitingOwner(M.confirm)?'Все врачи согласились. Ждём утверждения ЕЮ.':'Проверьте смены этой версии. Рабочий график появится после утверждения ЕЮ.'}</p>
-    ${!state.me || M.confirm.need.includes(state.me)?'<button type="button" data-act="tab" data-tab="me" class="link">'+(!state.me?'Выбрать фамилию':ackState(mk).done?'Посмотреть свой ответ':'Перейти к ответу')+' →</button>':''}</div>` : '';
+  const canRespond=active&&M.confirm.need.includes(state.me);
+  const replied=canRespond&&(ackState(mk).done||ackState(mk).pending||awaitingOwner(M.confirm));
+  const reminder=!active?'':!state.me?'<button type="button" data-act="tab" data-tab="me" class="review-note link">Выбрать фамилию для ответа</button>':
+    canRespond?`<button type="button" data-act="reply-here" data-mk="${mk}" class="review-note link">${replied?'Посмотреть ответ':'Проверить смены и ответить'}${symbol('right')}</button>`:'';
   const filter = state.view==='load'?'':`<div class="filter"><select id="doctorFilter" aria-label="Выделить дежурства врача"><option value="">Все врачи</option>${choice}</select>
     ${order.includes(state.me)?`<button type="button" class="chip" data-act="focus" data-id="${focus===state.me?'':esc(state.me)}" aria-pressed="${focus===state.me}">Мои</button>`:''}
     ${isWorking(today)?`<button type="button" class="chip" data-act="jump" data-k="${today.key}">Сегодня</button>`:''}</div>`;
@@ -1066,7 +1077,8 @@ function renderAll() {
     <p class="lead small">Утверждённые смены · без напоминаний</p>
     <div class="row2"><a class="btn" href="${esc(webcal('all'))}">Подписаться</a><button type="button" class="btn" data-act="copyall">Скопировать ссылку</button></div>
     <p class="lead small">Обновлено ${esc(updatedText())}.</p></details>`;
-  return `<div class="calendar-layout">${nowCard}${versions}${panel}${state.view==='load'?loadCards(mk):''}${calendar}</div>`;
+  const current=mk===mkOf(now)&&!active;
+  return `<div class="calendar-layout">${current?nowCard+versions:''}${panel}${active?ackCards(mk):''}${state.view==='load'?loadCards(mk):''}${current?'':versions+nowCard}${calendar}</div>`;
 }
 // Норма 1 ставки за месяц: часы в неделю / 5 × рабочие дни месяца по календарю РФ − сокращённые предпраздничные часы
 function normOf(mk) {
@@ -1339,8 +1351,10 @@ function qty(label, f, hint) {
     ${v.mode === 'any' ? '' : `<div class="stepper"><button type="button" data-act="qn" data-f="${f}" data-d="-1" aria-label="Меньше">−</button><output>${v.n}</output><button type="button" data-act="qn" data-f="${f}" data-d="1" aria-label="Больше">+</button></div>`}
     ${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
 }
-// Public, read-only feed of periods and anonymous day counts.
+// GET reads anonymous counts. A separate POST only handles this installation’s notification preference.
 const WISH_SIGNALS_URL = 'https://script.google.com/macros/s/AKfycbx5XKpYnS0eviGnXbm4_Q5KF6T16k_RnRJfcMwYiFnSfOtqEOcV8EMRVqPjdJ_OKUa2/exec';
+/*__ALERTS__*/
+const phoneAlerts=dutyAlerts();
 let wishSignals = {status:'idle',periods:[],requested:0,lastSuccess:0,selectedMonth:null,loading:false};
 function activePeriods(now) {
   const first = wishTarget(now).mk;
@@ -1372,10 +1386,11 @@ function wishPeriodText(t) {
 function renderWishEntry() {
   const t = selectedWishTarget(siteNow());
   const sent = state.me && store.get('dezh:sent:'+state.me+':'+t.mk);
+  const remind=t.open&&phoneAlerts.wishDue(t.mk);
   return `<button type="button" class="entry" data-act="tab" data-tab="wish">
     <span class="entry-icon">${symbol('pen')}</span>
     <span class="entry-label"><b>Пожелания на ${esc(monthGen(t.mk))}</b>
-    <small>${sent?'Запрос отправлен · проверить даты':esc(wishPeriodText(t))}</small></span>${symbol('right')}</button>`;
+    <small>${remind?(wall(siteNow()).getUTCDate()===DL?'Сегодня последний день приёма':'Срок подачи — до 15-го включительно'):sent?'Запрос отправлен · проверить даты':esc(wishPeriodText(t))}</small></span>${symbol('right')}</button>`;
 }
 function renderPeriodChooser() {
   if (!WISH_SIGNALS_URL) return '';
@@ -1995,6 +2010,7 @@ function render(keepScroll) {
   if(inOffice()&&(!isOrganizer()||state.tab!=='me'))leaveOffice();
   navTabs.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===state.tab?'page':'false'));
   moveLens();
+  if(state.tab==='all')phoneAlerts.seen(state.month);
   view.dataset.screen = state.tab;
   view.innerHTML = state.tab==='me'?renderMe():state.tab==='all'?renderAll():state.tab==='wish'?renderWish():renderFiles();
   if(keepReminders&&view.querySelector('details.reminders'))view.querySelector('details.reminders').open=true;
@@ -2016,6 +2032,7 @@ function render(keepScroll) {
   lastRoute=route; lastDay=state.sel;
   syncWishNotices();
   refreshVisibleWishStatus();
+  badge();
   const note=document.getElementById('note');
   if (note) note.addEventListener('input',()=>{
     W.note=note.value;saveWish();
@@ -2111,9 +2128,14 @@ document.querySelector('.tabs').addEventListener('click', e => {
   leaveOffice();
   state.tab = b.dataset.tab; state.picking = false; store.set('dezh:tab', state.tab); render();
 });
-view.addEventListener('click', e => {
+view.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
+  if(phoneAlerts.handle(b))return;
+  if(a==='reply-here'){
+    const reply=view.querySelector('[data-reply-month="'+b.dataset.mk+'"]');
+    reply?.focus({preventScroll:true});reply?.scrollIntoView({behavior:scrollMode(),block:'start'});return;
+  }
   if(a==='jump'){showDay(b.dataset.k);return;}
   if(a==='office-open'){void openOffice();return;}
   if(a==='checkvotes'){void checkVotes(b.dataset.mk,true);return;}
@@ -2123,8 +2145,18 @@ view.addEventListener('click', e => {
   }
   if(a==='refreshwishes'){void refreshWishSignals(true);return;}
   if(a==='reviewwish'){if(checkWishBeforeSend(selectedWishTarget(siteNow()).mk))toast('В локальном выборе противоречий нет. Серверная заявка не сверена.');return;}
-  if (a === 'me') { state.me = b.dataset.id; state.picking = false; store.set('dezh:me', state.me); W = null; wKey = null; anchor=null;state.focus=null;ackNo={}; render(); badge(); ackNotice(); refreshVotes(); return; }
+  if (a === 'me') {
+    const next=b.dataset.id;
+    if(!IDS.includes(next)||phoneAlerts.changing())return;
+    if(next!==state.me&&phoneAlerts.active()){
+      if(!confirm('При смене профиля уведомления прежнего врача на этом устройстве выключатся. Сменить профиль?'))return;
+      if(!await phoneAlerts.disconnect()){toast('Не удалось отключить уведомления. Проверьте связь.');return}
+    }
+    state.me=next;state.picking=false;store.set('dezh:me',state.me);
+    W=null;wKey=null;anchor=null;state.focus=null;ackNo={};phoneAlerts.resetProfile();render();ackNotice();refreshVotes();return;
+  }
   if (a === 'change') {
+    if(phoneAlerts.changing()){toast('Дождитесь подключения уведомлений');return}
     if(enrolling||editor?.busy()){toast('Дождитесь ответа кабинета');return}
     if(editor?.dirty()&&!confirm('Сменить профиль? Несохранённые правки ЕЮ будут потеряны.'))return;
     forgetEditor();state.picking=true;render();return;
@@ -2179,7 +2211,7 @@ view.addEventListener('click', e => {
   }
   if (a === 'ackretry') { const p = localAck(b.dataset.mk); if (p) sendAck(b.dataset.mk, p.ok, true); return; }
   if (a === 'ackchange') { ackEditing[ackKey(b.dataset.mk)] = true; render(true); return; }
-  if (a === 'ackview') { state.tab = 'all'; state.month = b.dataset.mk; state.sel=myKeys(state.me,state.month)[0]||state.month+'-01';state.focus=null;state.view = 'grid'; store.set('dezh:tab', 'all'); render(); return; }
+  if (a === 'ackview') { phoneAlerts.showMonth(b.dataset.mk); return; }
   // Для печати
   if (a === 'phimport') { const f = document.getElementById('phfile'); if (f) f.click(); return; }
   if (a === 'pprep') {
@@ -2270,6 +2302,8 @@ function refreshActive() {
   if (document.hidden) return;
   const prev=lastDisplay;
   lastDisplay=siteNow();
+  if(inOffice()&&!backFromSleep&&navigator.onLine!==false&&editor?.awaitingRelease()&&Date.now()-editor.loadedAt()>=60000)
+    void editor.refresh();
   if (ymd(lastDisplay)!==ymd(prev)) refreshTimeDisplay(prev);
   else if (!inOffice()&&(state.tab==='me'||state.tab==='all') && !Object.keys(ackNo).length &&
            !view.querySelector('input:focus,textarea:focus,select:focus')) render(true);
@@ -2288,6 +2322,7 @@ setupOffice();
 if(activation===null)ackNotice();
 void syncTime().then(refreshVotes);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
+phoneAlerts.start();
 </script>
 <script>
 /* ---------- Автообновление: при открытии и при возврате в приложение сверяем код страницы с версией на сайте ---------- */
@@ -2303,7 +2338,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   const mine = new Set(texts(document));
   let last = 0, box = null;
   // Не перезагружаем, пока человек заполняет пожелания или телефоны, — тогда только предлагаем обновиться
-  function busy() { try { return document.querySelector('dialog[open]') || inOffice() || enrolling || editor?.busy() || editor?.dirty() || state.tab === 'wish' || state.tab === 'files' || Object.keys(ackNo).length || sendingWishes.size || ackBusy.size > 0 || Object.keys(ackNo).length > 0 || Object.values(ackEditing).some(Boolean); } catch (e) { return false; } }
+  function busy() { try { return phoneAlerts.changing() || document.querySelector('dialog[open]') || inOffice() || enrolling || editor?.busy() || editor?.dirty() || state.tab === 'wish' || state.tab === 'files' || Object.keys(ackNo).length || sendingWishes.size || ackBusy.size > 0 || Object.keys(ackNo).length > 0 || Object.values(ackEditing).some(Boolean); } catch (e) { return false; } }
   function toast(text, onUpdate) {
     if (box) box.remove();
     box = document.createElement('div');

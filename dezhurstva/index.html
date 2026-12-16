@@ -265,8 +265,8 @@ nav.tabs{
 .ack :is(.pending,.done),.review-note,.wish-validation{border-radius:12px;padding:12px;background:#152d3f;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .ack .pending,.wish-validation{background:#3d3028;color:#ffe2c3}
 .ack .done.no,.ack-final-notice{background:#36232d;color:var(--no)}
-.review-note{padding:12px 14px;color:#ffe2b9;background:#3a302b;white-space:normal}
-.review-note .link{margin-top:4px}
+.review-note.link{padding:7px 10px;justify-content:space-between;gap:4px;color:#ffe2b9;background:#382e28;white-space:normal;text-align:left;font-size:.88rem}
+.review-note .glyph{transform:rotate(90deg);width:1rem;height:1rem;flex-shrink:0}
 
 /* Общий график. Часы и фамилии остаются текстом даже при выключенном цвете. */
 .now{padding:3px 14px;gap:0;container-type:inline-size}
@@ -294,6 +294,8 @@ nav.tabs{
 }
 .day .n{font-weight:665}
 .day .w,.day .t{font-size:min(.87rem,4.28vw);font-weight:680;color:var(--c);white-space:nowrap;letter-spacing:-.015em}
+.calendar-card .day .n{font-size:min(.88rem,4.3vw);font-weight:610}
+.calendar-card .day .w{font-size:min(.98rem,4.8vw);font-weight:735;letter-spacing:-.022em}
 .day.off{background:var(--off-fill);border-color:var(--off-line);color:var(--warn)}
 .day.hol::after,.legend .hol{background:var(--warn);width:5px;height:5px;border-radius:50%}
 .day.hol::after{position:absolute;content:"";top:4px;right:4px}
@@ -453,6 +455,7 @@ details[open]{padding-bottom:16px}
   .cal,.wdrow{gap:3px}
   .day{min-height:49px;border-radius:9px}
   .day .n{font-size:.94rem}
+  .calendar-card .day .n{font-size:min(.85rem,4.3vw)}
   .mbar h2{font-size:1.07rem}
   .names .name{padding:9px}
   .summary-grid strong{font-size:1.12rem}
@@ -516,6 +519,27 @@ details[open]{padding-bottom:16px}
 @media(forced-colors:active){
   .day,.btn,.chip,.tab,.entry,.field button{border:1px solid ButtonText}
   .day.sel,[aria-current=page],[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+}
+
+/* One control in “Мои”. The label stays readable at iOS text sizes. */
+#scheduleAlerts{display:grid;gap:var(--space)}
+#scheduleAlerts:empty,.alert-hint:empty{display:none}
+.alert-card{border-color:#33615f;background:linear-gradient(120deg,#123937,#13273b)}
+.alert-card .entry-icon{background:#1b4946}
+.alert-card small{color:#bde2dc}
+.alert-switch{display:flex;min-height:54px;padding:9px 14px;gap:9px;flex-wrap:wrap;align-items:center;font-size:.91rem}
+.alert-switch b{font-weight:640;letter-spacing:-.01em}
+.alert-switch>span{display:inline-flex;gap:4px;align-items:center;margin-left:auto;color:var(--mint);font-size:.87rem;font-weight:620}
+.alert-switch span .glyph{height:1em;width:1em;stroke-width:2.5}
+.alert-switch[aria-checked=true]>.glyph{color:var(--mint)}
+.alert-switch[aria-checked=true]{border-color:#306260;background:#102831}
+.alert-switch:disabled{cursor:wait}
+.alert-hint{color:var(--text-2);font-size:.86rem;padding:8px 6px 0}
+.calendar-layout .ack{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 14px)}
+.calendar-layout .ack:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+@media(max-width:370px){
+  .alert-switch{padding-inline:11px;gap:6px}
+  .alert-switch>span{font-size:.82rem}
 }
 
 </style>
@@ -583,6 +607,8 @@ dialog{background:#142639;border:1px solid #456078;border-radius:21px;padding:22
 .keys .key b{color:var(--tone)}
 
 .calendar button{min-width:0;grid-template-columns:minmax(0,1fr)}
+.calendar button>b{font-size:min(.87rem,4.17vw);font-weight:610}
+.calendar button .ident{font-size:min(.97rem,4.65vw);font-weight:735;letter-spacing:-.022em}
 .disclosure{padding-block:0}
 .disclosure>summary,.details>summary{cursor:pointer;min-height:48px;line-height:1.35;padding:14px 0;font-size:1rem;font-weight:630}
 .disclosure[open]{padding-bottom:13px}
@@ -1214,8 +1240,9 @@ async function denyPhone(old){
   forgetEditor();
   setOfficeStep('enroll','Устройство отключено. Для входа нужен новый код.');
   await mobileOffice.discard(old).catch(()=>{});
+  phoneAlerts.revoked();
 }
-async function bindEditor(key){
+async function bindEditor(key,month){
   const api=async(method,...args)=>{
     if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
     try{
@@ -1229,13 +1256,14 @@ async function bindEditor(key){
     officeMount.replaceChildren(node);
     editor=createDutyEditor(node,api,main,reloadOffice);
     setOfficeStep('ready');
-    await editor.start();
+    await editor.start(month);
   }else{
     setOfficeStep('ready');
-    if(!editor.busy()&&!editor.editing()&&Date.now()-editor.loadedAt()>60000)await editor.refresh();
+    if(!editor.busy()&&!editor.editing()&&(month||Date.now()-editor.loadedAt()>60000))await editor.refresh(month);
   }
 }
-async function openOffice() {
+async function openOffice(month) {
+  if(typeof month!=='string')month=undefined;
   if(!isOrganizer()||state.tab!=='me')return;
   const returning=inOffice();
   if(!returning){
@@ -1248,7 +1276,7 @@ async function openOffice() {
   }
   if(enrolling)return;
   const n=++officeSequence;
-  if(device&&editor&&!backFromSleep&&Date.now()-officeCheck<60000){
+  if(!month&&device&&editor&&!backFromSleep&&Date.now()-officeCheck<60000){
     setOfficeStep('ready');main.scrollTop=officeY;return;
   }
   setOfficeStep('pending','Проверяю подключение…');
@@ -1259,7 +1287,7 @@ async function openOffice() {
       if(editor)forgetEditor();
       setOfficeStep('enroll');return;
     }
-    if(device?.id!==key.id&&editor){forgetEditor();return openOffice()}
+    if(device?.id!==key.id&&editor){forgetEditor();return openOffice(month)}
     device=key;
     if(editor){
       const value=await mobileOffice.call(key,'probe');
@@ -1268,7 +1296,7 @@ async function openOffice() {
       officeCheck=Date.now();
     }
     backFromSleep=false;
-    await bindEditor(key);
+    await bindEditor(key,month);
     if(inOffice()&&n===officeSequence&&officeY)main.scrollTop=officeY;
   }catch(e){
     if(n!==officeSequence)return;
@@ -1288,7 +1316,7 @@ function setupOffice() {
     try{
       const key=await mobileOffice.enroll(code);
       if(n!==officeSequence||!isOrganizer())return;
-      device=key;store.del(OFFICE_KEY);
+      device=key;store.del(OFFICE_KEY);phoneAlerts.paired();
       await bindEditor(key);
     }catch(e){
       if(n===officeSequence)setOfficeStep(e.message==='INVALID_CODE'?'enroll':'problem',officeFailure(e));
@@ -1309,7 +1337,7 @@ function setupOffice() {
       try{if(!(await mobileOffice.call(old,'revoke'))?.revoked)throw Error('NO_REPLIES')}
       catch(error){if(error.message!=='DEVICE_DENIED')throw error}
       await mobileOffice.discard(old);
-      leaveOffice();forgetEditor();store.del(OFFICE_KEY);
+      leaveOffice();forgetEditor();store.del(OFFICE_KEY);phoneAlerts.revoked();
       wishInfo.close();render();toast('Устройство отключено');
     }catch{wishInfo.close();toast('Отключение не подтверждено. Повторите или отключите устройство в закрытом кабинете Google.')}
     finally{b.disabled=false}
@@ -1322,9 +1350,11 @@ function setupOffice() {
       officeMount.style.visibility='';
     }
   });
-  if(activation!==null&&window.top===window)void pinnedOffice(activation).then(url=>{
+  if(activation!==null&&window.top===window)void pinnedOffice(activation).then(async url=>{
     if(!url){toast('Ссылка кабинета не прошла проверку.');return}
+    if(state.me!==C.organizer&&phoneAlerts.active()&&!await phoneAlerts.disconnect())return;
     state.me=C.organizer;state.tab='me';state.picking=false;
+    phoneAlerts.resetProfile();
     store.set('dezh:me',state.me);store.set('dezh:tab',state.tab);
     render();badge();
   });
@@ -1427,7 +1457,19 @@ function deviceService(endpoint) {
   async function discard(credential) {
     if(credential && (await record())?.id===credential.id)await record(null);
   }
-  return {read:()=>record(),discard,enroll,call};
+  // Only authorize a nonce-bound probe of this phone. No private key or
+  // editable dashboard request is shared with the notification service.
+  async function notificationProof(at,nonce,sub) {
+    const key=await record();
+    if(!key?.id||!key.key||key.key.extractable)throw Error('PHONE');
+    const id=key.id;
+    const data=['alerts-owner-v1',id,at,nonce,sub.endpoint,sub.p256dh,sub.auth];
+    const n=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(JSON.stringify(data))))).slice(0,32);
+    const body=JSON.stringify([at,n,'probe',[]]);
+    const mac=hex(new Uint8Array(await crypto.subtle.sign('HMAC',key.key,utf8.encode('request-v2\n'+id+'\n'+body))));
+    return {v:2,id,body,mac};
+  }
+  return {read:()=>record(),discard,enroll,call,notificationProof};
 }
 
 // Runs in the app's own document. The shadow root isolates the editor's style,
@@ -1774,7 +1816,7 @@ function consent(el){
    await taskCycle('Повторно проверяю заявки и смены…',async()=>{
     const result=await api('ownerShareCycle',{month:db.month,action:'SHOW_PRELIMINARY',ticket:db.ticket,revision:db.revision,vector:plan.vector,proof:plan.proof,warningsAccepted:a.checked,publicConsent:b.checked,entries:decisions.map(({entry,s})=>({...entry,kind:s.value}))});
     if(result.status!=='QUEUED_FOR_PRELIMINARY')throw Error('QUEUE_UNCONFIRMED');
-    publish.disabled=true;flash.textContent='Версия в очереди на показ врачам. Дождитесь обновления приложения.';await fetchMonth(db.month);if(!officePage.hidden)scroller.scrollTo(0,0);
+    publish.disabled=true;flash.textContent='Версия в очереди на публикацию.';await fetchMonth(db.month);if(!officePage.hidden)scroller.scrollTo(0,0);
    });
  },'');
  function sync(){publish.disabled=!a.checked||!b.checked||decisions.some(x=>!x.s.value)}
@@ -1793,7 +1835,8 @@ function draw(){
  add(h,'h2',label(d.month),'month-label');
  const stateText={draft:'Черновик · только вы',queue:'В очереди',preliminary:d.votes?.signed?'Утверждено ЕЮ':d.votes?.ready?'Ждёт утверждения':'На согласовании',final:'Рабочий график'}[status];
  add(h,'span',edit?'Правки':checked?'Личный черновик':stateText,'phase');
- if(status==='queue'||status==='preliminary'&&d.votes?.signed)add(head,'p','Публикация ожидается. Обновите позже.','soft');
+ if(status==='queue'||status==='preliminary'&&d.votes?.signed)
+   add(head,'p','Врачи получат уведомление, когда график появится в приложении.','soft');
  if(!d.checkedAt||(!d.previousFinal&&status==='draft')){
   add(head,'p',!d.checkedAt?'Нет свежих данных. Обновите перед согласованием.':'Сначала утвердите предыдущий месяц.','notice');
  }
@@ -1828,8 +1871,12 @@ $('cycleReload').onclick=()=>reload(db?.month);
 
 function dirty(){return !!edit&&edit.some((x,i)=>x!==p0().vector[i])}
 return {
- start:()=>reload(), refresh:()=>reload(db?.month), loadedAt:()=>loaded, busy:()=>waiting,
- editing:()=>!!edit,dirty,
+ start:month=>reload(month), refresh:month=>reload(month||db?.month), loadedAt:()=>loaded, busy:()=>waiting,
+ editing:()=>!!edit,dirty,confirming:()=>!!root.querySelector('dialog[open]'),
+ awaitingRelease:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
+   !!db&&(!month||month===db.month)&&(db.status==='queue'||(db.status==='preliminary'&&db.votes?.signed)),
+ canRefreshVotes:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
+   db?.month===month&&db.status==='preliminary'&&!db.votes?.signed,
  destroy(){
   destroyed=true;motionObserver.disconnect();
   for(const d of root.querySelectorAll('dialog[open]'))d.close('no');
@@ -1842,6 +1889,7 @@ return {
 
 function symbol(name) {
   const paths = {
+    bell: '<path d="M6 9a6 6 0 0 1 12 0c0 4 1 5 2 7H4c1-2 2-3 2-7ZM10 20a2.5 2.5 0 0 0 4 0"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>',
     right: '<path d="m9 5 7 7-7 7"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
@@ -1903,6 +1951,7 @@ async function checkVotes(mk,manual=false) {
     voteUpdated.set(mk,Date.now());
     if(changed || manual){
       badge();
+      if(changed && inOffice() && editor?.canRefreshVotes(mk))void editor.refresh(mk);
       if(['me','all','files'].includes(state.tab)&&!view.querySelector('textarea:focus, input:focus,select:focus')&&!Object.keys(ackNo).length)render(true);
     }
     if(manual)toast('Ответы проверены');
@@ -1946,7 +1995,7 @@ function agreedCount(c) {
   return Number.isInteger(c.agreedCount) && c.agreedCount >= 0 && c.agreedCount <= c.need.length
     ? c.agreedCount : (c.confirmed || []).length;
 }
-function pendingAcks() { return state.me ? PRE.filter(mk => D.months[mk].confirm.need.includes(state.me) && !ackState(mk).done) : []; }
+function pendingAcks() { return state.me ? PRE.filter(mk => D.months[mk].confirm.need.includes(state.me) && !awaitingOwner(D.months[mk].confirm) && !ackState(mk).done) : []; }
 function statusPills(mk) {
   const M = D.months[mk];
   if (M.status === 'preliminary' && M.confirm) {
@@ -1957,8 +2006,8 @@ function statusPills(mk) {
   return M.status === 'final' ? '<span class="pill fin">Рабочий</span>' + (M.confirm && M.confirm.reviewRequired ? '<span class="pill pre" role="status">Есть новое замечание — требуется проверка ЕЮ</span>' : '') : '';
 }
 function monthGen(mk) { const [y, m] = mk.split('-').map(Number); return MON[m - 1].toLowerCase() + ' ' + y; }
-function ackCards() {
-  return PRE.filter(mk => D.months[mk].confirm.need.includes(state.me)).map(mk => {
+function ackCards(onlyMonth) {
+  return PRE.filter(mk => (!onlyMonth||onlyMonth===mk)&&D.months[mk].confirm.need.includes(state.me)).map(mk => {
     const M = D.months[mk], a = ackState(mk), keys = myKeys(state.me, mk), key = ackKey(mk), busy = ackBusy.has(key);
     const mine = keys.length ? keys.map(k => `<span class="${DAY[k].off ? 'off' : ''}">${DAY[k].d}${NB}${WD[DAY[k].wd]}${DAY[k].off ? ' · сутки' : ''}</span>`).join('') : '<span>дежурств нет</span>';
     let tail;
@@ -1966,6 +2015,7 @@ function ackCards() {
     else if (ackNo[key]) tail = `<label class="field"><span class="lbl">Что не так?</span>
         <textarea data-acknote="${mk}" maxlength="500" placeholder="Укажите дату и причину">${esc(ackNote[key] || '')}</textarea></label>
       <div class="row2"><button type="button" class="btn no" data-act="acksend" data-mk="${mk}" data-ok="0">Отправить</button><button type="button" class="btn" data-act="ackcancel" data-mk="${mk}">Отмена</button></div>`;
+    else if (awaitingOwner(M.confirm)&&!ackEditing[key]&&!a.done&&!a.pending) tail = `<button type="button" class="link" data-act="ackchange" data-mk="${mk}">Изменить ответ</button>`;
     else if (ackEditing[key] || (!a.done && !a.pending)) tail = `<div class="row2"><button type="button" class="btn primary" data-act="acksend" data-mk="${mk}" data-ok="1">Согласен</button><button type="button" class="btn no" data-act="ackno" data-mk="${mk}">Не согласен</button></div>${ackEditing[key] ? `<button type="button" class="link" data-act="ackcancel" data-mk="${mk}">Отмена</button>` : ''}`;
     else if (a.pending) tail = `<p class="pending ${a.ok ? '' : 'no'}">${a.ok ? 'Вы отправили «Согласен».' : 'Вы отправили «Не согласен»' + (a.note ? ': «' + esc(a.note) + '».' : '.')} Получение пока не подтверждено.</p>
       ${a.transport === 'uncertain' ? '<p class="lead small">Не удалось проверить отправку. Можно повторить тот же ответ.</p>' : ''}
@@ -1973,12 +2023,12 @@ function ackCards() {
       <button type="button" class="link" data-act="ackchange" data-mk="${mk}">Изменить ответ</button>`;
     else tail = `<p class="done ${a.ok ? '' : 'no'}">${a.ok ? '✓ Ваше согласие учтено.' : 'Ваше несогласие получено.' + (a.note ? ' «' + esc(a.note) + '».' : '')}</p>
       <button type="button" class="link" data-act="ackchange" data-mk="${mk}">Изменить ответ</button>`;
-    return `<section class="card ack"><p class="eyebrow">На согласовании · версия ${M.version}</p>
+    return `<section class="card ack" data-reply-month="${mk}" tabindex="-1" aria-label="Ответ за ${esc(monthGen(mk))}"><p class="eyebrow">На согласовании · версия ${M.version}</p>
       <h2>${esc(M.title)}</h2>
       <p class="lead small">Согласились ${agreedCount(M.confirm)} из ${M.confirm.need.length}. ${awaitingOwner(M.confirm)?'Ждём утверждения ЕЮ.':''}</p>
       <div class="vote-line" role="progressbar" aria-label="Число согласий" aria-valuemin="0" aria-valuemax="${M.confirm.need.length}" aria-valuenow="${agreedCount(M.confirm)}"><i style="width:${agreedCount(M.confirm)*100/M.confirm.need.length}%"></i></div>
       <div class="field"><span class="lbl">Ваши дежурства</span><div class="mine">${mine}</div></div>
-      <button type="button" class="link" data-act="ackview" data-mk="${mk}">Весь график</button>
+      ${onlyMonth?'':`<button type="button" class="link" data-act="ackview" data-mk="${mk}">Весь график</button>`}
       ${tail}
       <button type="button" class="link secondary" data-act="checkvotes" data-mk="${mk}">Проверить ответы</button>
       <small class="lead">Ответ относится только к этой версии. После правок ответьте заново.</small></section>`;
@@ -2032,7 +2082,7 @@ async function sendAck(mk, ok, retry = false) {
     if (state.me === who) toast('Получение не подтверждено. Можно повторить отправку');
   } finally {
     clearTimeout(timeout); ackBusy.delete(key);
-    if (state.me === who && state.tab === 'me') render(true);
+    if (state.me === who && (state.tab === 'me'||state.tab==='all'&&state.month===mk)) render(true);
     badge();
     if (typeof checkVotes==='function') setTimeout(()=>void checkVotes(mk,true),3000);
   }
@@ -2040,8 +2090,8 @@ async function sendAck(mk, ok, retry = false) {
 function badge() {
   const b = document.querySelector('.tab[data-tab="me"]');
   let d = b.querySelector('.badge');
-  const need = pendingAcks().length > 0;
-  if (need && !d) { d = document.createElement('span'); d.className = 'badge'; d.setAttribute('aria-label', 'нужно подтвердить график'); b.append(d); }
+  const need = pendingAcks().length > 0 || phoneAlerts.hasNew();
+  if (need && !d) { d = document.createElement('span'); d.className = 'badge'; d.setAttribute('aria-label', 'есть уведомления'); b.append(d); }
   if (!need && d) d.remove();
 }
 function ackNotice() {
@@ -2053,7 +2103,7 @@ function ackNotice() {
   document.getElementById('ackText').textContent = 'Проверьте свои даты. Подтвердите график или укажите причину несогласия.';
   const sh = document.getElementById('ackSheet');
   if(!sh.open) sh.showModal();
-  document.getElementById('ackOpen').onclick = () => { sh.close(); state.tab = 'me'; state.picking = false; store.set('dezh:tab', 'me'); render(); };
+  document.getElementById('ackOpen').onclick = () => { sh.close(); phoneAlerts.showMonth(mk); };
   document.getElementById('ackLater').onclick = () => { sh.close(); };
 }
 
@@ -2114,8 +2164,10 @@ function renderMe() {
   return `${identity}
     <div class="home-grid">
       <div class="stack home-next">
+        <div id="scheduleAlerts" aria-live="polite">${phoneAlerts.cards()}</div>
         ${office}${finalAckNotices()}${ackCards()}${hero}
         <div id="wishEntry">${renderWishEntry()}</div>
+        <div id="phoneAlerts">${phoneAlerts.control()}</div>
       </div>
       <section class="card shifts">${monthBar()}${metrics}
         ${list?`<ul class="shift-list" aria-label="Ваши смены">${list}</ul>`:''}
@@ -2155,8 +2207,10 @@ function renderAll() {
   const active = M.status === 'preliminary';
   const versions = PRE.filter(k=>k!==mk).map(k=>`<button type="button" class="entry review" data-act="ackview" data-mk="${k}">
       <span class="entry-icon">${symbol('calendar')}</span><span class="entry-label"><b>${esc(monthTitle(k))}</b><small>${awaitingOwner(D.months[k].confirm)?'Ожидает утверждения ЕЮ':'На согласовании · открыть'}</small></span>${symbol('right')}</button>`).join('');
-  const reminder = active ? `<div class="review-note"><p>${awaitingOwner(M.confirm)?'Все врачи согласились. Ждём утверждения ЕЮ.':'Проверьте смены этой версии. Рабочий график появится после утверждения ЕЮ.'}</p>
-    ${!state.me || M.confirm.need.includes(state.me)?'<button type="button" data-act="tab" data-tab="me" class="link">'+(!state.me?'Выбрать фамилию':ackState(mk).done?'Посмотреть свой ответ':'Перейти к ответу')+' →</button>':''}</div>` : '';
+  const canRespond=active&&M.confirm.need.includes(state.me);
+  const replied=canRespond&&(ackState(mk).done||ackState(mk).pending||awaitingOwner(M.confirm));
+  const reminder=!active?'':!state.me?'<button type="button" data-act="tab" data-tab="me" class="review-note link">Выбрать фамилию для ответа</button>':
+    canRespond?`<button type="button" data-act="reply-here" data-mk="${mk}" class="review-note link">${replied?'Посмотреть ответ':'Проверить смены и ответить'}${symbol('right')}</button>`:'';
   const filter = state.view==='load'?'':`<div class="filter"><select id="doctorFilter" aria-label="Выделить дежурства врача"><option value="">Все врачи</option>${choice}</select>
     ${order.includes(state.me)?`<button type="button" class="chip" data-act="focus" data-id="${focus===state.me?'':esc(state.me)}" aria-pressed="${focus===state.me}">Мои</button>`:''}
     ${isWorking(today)?`<button type="button" class="chip" data-act="jump" data-k="${today.key}">Сегодня</button>`:''}</div>`;
@@ -2172,7 +2226,8 @@ function renderAll() {
     <p class="lead small">Утверждённые смены · без напоминаний</p>
     <div class="row2"><a class="btn" href="${esc(webcal('all'))}">Подписаться</a><button type="button" class="btn" data-act="copyall">Скопировать ссылку</button></div>
     <p class="lead small">Обновлено ${esc(updatedText())}.</p></details>`;
-  return `<div class="calendar-layout">${nowCard}${versions}${panel}${state.view==='load'?loadCards(mk):''}${calendar}</div>`;
+  const current=mk===mkOf(now)&&!active;
+  return `<div class="calendar-layout">${current?nowCard+versions:''}${panel}${active?ackCards(mk):''}${state.view==='load'?loadCards(mk):''}${current?'':versions+nowCard}${calendar}</div>`;
 }
 // Норма 1 ставки за месяц: часы в неделю / 5 × рабочие дни месяца по календарю РФ − сокращённые предпраздничные часы
 function normOf(mk) {
@@ -2445,8 +2500,373 @@ function qty(label, f, hint) {
     ${v.mode === 'any' ? '' : `<div class="stepper"><button type="button" data-act="qn" data-f="${f}" data-d="-1" aria-label="Меньше">−</button><output>${v.n}</output><button type="button" data-act="qn" data-f="${f}" data-d="1" aria-label="Больше">+</button></div>`}
     ${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
 }
-// Public, read-only feed of periods and anonymous day counts.
+// GET reads anonymous counts. A separate POST only handles this installation’s notification preference.
 const WISH_SIGNALS_URL = 'https://script.google.com/macros/s/AKfycbx5XKpYnS0eviGnXbm4_Q5KF6T16k_RnRJfcMwYiFnSfOtqEOcV8EMRVqPjdJ_OKUa2/exec';
+// Phone alerts are optional and separate from access to the app and calendar.
+// This is the public VAPID application key. Private material stays on the server.
+const ALERT_PUBLIC_KEY='BENxv3TSetbJ3MiBY1RV6SyaVj1vtf0SR9jdcGzDIG9QO8cZK4q3tNZzZY3QVjMFfUZ654CbfcrWmSOHam63T54';
+function dutyAlerts(){
+  const opt='dezh:phone-alerts:v1', routeKey='dezh:open-alert:v1';
+  const sw=navigator.serviceWorker;
+  const home=new URL('./',location.href);
+  const supported=()=>!!(window===window.top && window.isSecureContext && sw && window.PushManager &&
+    window.Notification && typeof Notification.requestPermission==='function' && crypto?.subtle);
+  const saved=()=>store.get(opt);
+  const active=()=>!!state.me&&saved()===state.me;
+  const isPhone=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const installed=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  const messages={
+    DENIED:'Уведомления отключены. Разрешите их в настройках устройства и повторите.',
+    PHONE:'Сначала подключите это устройство в Кабинете ЕЮ.',
+    OFFLINE:'Для подключения нужен интернет.',
+    BUSY:'Сервис занят. Повторите через несколько секунд.',
+    KEY:'Обновите приложение перед подключением.',
+    STORAGE:'Разрешите приложению сохранять настройки на устройстве.',
+    FAILED:'Не удалось подключить уведомления. Проверьте связь и повторите.',
+    REVOKE:'Не удалось отключить уведомления. Проверьте связь и повторите.'
+  };
+  let changing=false, hint='', registration=null, paired=false, checkedAt=0, checking=false;
+  let live=null, deferred=null, lastOpen='', refreshPending=false;
+  function control(){
+    const on=active(), denied=supported()&&Notification.permission==='denied';
+    const label=changing?'Подождите…':on?'Включены':'Включить';
+    const help=hint||(!on&&denied?messages.DENIED:'');
+    return `<button type="button" class="entry alert-switch" data-act="alert-toggle" role="switch" aria-checked="${on}" aria-label="Уведомления на этом устройстве" ${changing?'disabled':''}>
+      ${symbol('bell')}<b>Уведомления</b><span>${on&&!changing?symbol('check'):''}${label}</span>
+    </button><div class="alert-hint" role="status">${esc(help)}</div>`;
+  }
+  function update(){
+    const box=document.getElementById('phoneAlerts');
+    if(!box)return;
+    const focus=box.contains(document.activeElement);
+    box.innerHTML=control();
+    if(focus)box.querySelector('button')?.focus({preventScroll:true});
+  }
+  function ready(){
+    if(registration)return Promise.resolve(registration);
+    if(!sw?.ready)return Promise.reject(Error('FAILED'));
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('FAILED')),12000);
+      sw.ready.then(reg=>{
+        clearTimeout(timer);
+        if(reg.scope!==home.href || reg.active?.scriptURL!==new URL('sw.js',home).href)return reject(Error('KEY'));
+        registration=reg;resolve(reg);
+      },e=>{clearTimeout(timer);reject(e)});
+    });
+  }
+  async function request(op,who,subscription){
+    const q={v:1,op,nonce:newReceiptId().replaceAll('-','')};
+    if(op!=='info'){
+      const {endpoint,keys}=subscription.toJSON();
+      if(!endpoint||!keys?.p256dh||!keys.auth)throw Error('KEY');
+      q.sub={endpoint,p256dh:keys.p256dh,auth:keys.auth};
+      if(op!=='off')q.who=who;
+      if(op==='bind'&&who===C.organizer){
+        const info=await request('info');
+        if(info.key!==ALERT_PUBLIC_KEY)throw Error('KEY');
+        q.proof=await mobileOffice.notificationProof(info.now,q.nonce,q.sub);
+      }
+    }
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),35000);
+    try{
+      const res=await fetch(WISH_SIGNALS_URL,{method:'POST',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',
+        cache:'no-store',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(q),signal:ctrl.signal});
+      if(!res.ok)throw Error('FAILED');
+      const answer=await res.json();
+      if(answer?.v!==1||answer.nonce!==q.nonce||!Number.isSafeInteger(answer.now))throw Error('FAILED');
+      if(answer.ok!==true)throw Error(['BUSY','PHONE'].includes(answer.error)?answer.error:'FAILED');
+      return answer;
+    }finally{clearTimeout(timer)}
+  }
+  function drop(){
+    store.del(opt);store.del(opt+':checked');live=deferred=null;lastOpen='';checkedAt=0;
+    try{sessionStorage.removeItem(routeKey)}catch{}
+    registration?.active?.postMessage({type:'pso-clear'});
+    registration?.getNotifications?.().then(all=>all.filter(x=>x.tag.startsWith('dezhurstva-')).forEach(x=>x.close())).catch(()=>{});
+  }
+  async function remove(sub){
+    if(!sub)return;
+    // Either successful remote deletion or invalidation by the push provider
+    // is enough to stop delivery. A gone endpoint is pruned on the next send.
+    const [remote,local]=await Promise.allSettled([request('off',null,sub),sub.unsubscribe()]);
+    if(remote.value?.active!==false && local.value!==true)throw Error('REVOKE');
+  }
+  async function disconnect(){
+    if(!saved())return true;
+    if(changing)return false;
+    changing=true;hint='';update();
+    try{
+      const reg=await ready();
+      await remove(await reg.pushManager.getSubscription());
+      drop();return true;
+    }catch{hint=messages.REVOKE;return false}
+    finally{changing=false;update()}
+  }
+  async function toggle(){
+    if(changing||!state.me||state.picking)return;
+    hint='';
+    if(active()){
+      const ok=await disconnect();toast(ok?'Уведомления выключены':messages.REVOKE);return;
+    }
+    if(!supported()||isPhone()&&!installed()){
+      hint=isPhone()?'Откройте «Дежурства ПСО» с экрана «Домой».':'На этом устройстве доступны уведомления внутри приложения.';
+      update();return;
+    }
+    if(isOrganizer()&&!paired&&!device){hint=messages.PHONE;update();return}
+    if(navigator.onLine===false){hint=messages.OFFLINE;update();return}
+    const who=state.me;
+    changing=true;hint='';
+    let sub=null,cleanup=false;
+    try{
+      // The platform permission dialog must originate directly from this tap.
+      const consent=Notification.permission==='default'?Notification.requestPermission():Notification.permission;
+      update();
+      const granted=await consent;
+      if(granted!=='granted'){if(granted==='denied')hint=messages.DENIED;return}
+      const reg=await ready();
+      const key=Uint8Array.from(atob(ALERT_PUBLIC_KEY.replaceAll('-','+').replaceAll('_','/')+'='),ch=>ch.charCodeAt(0));
+      sub=await reg.pushManager.getSubscription();
+      if(sub&&saved()&&saved()!==who){await remove(sub);drop();sub=null}
+      if(!sub){
+        sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+        cleanup=true;
+      }
+      const serverKey=sub.options?.applicationServerKey;
+      if(serverKey && (serverKey.byteLength!==key.length||new Uint8Array(serverKey).some((b,i)=>b!==key[i])))
+        throw Error('KEY');
+      const ok=await request('bind',who,sub);
+      if(!ok.active||state.me!==who)throw Error('FAILED');
+      store.set(opt,who);
+      if(saved()!==who)throw Error('STORAGE');
+      cleanup=false;
+      checkedAt=Date.now();store.set(opt+':checked',String(checkedAt));
+      toast('Уведомления включены');
+    }catch(e){
+      if(cleanup&&sub)await remove(sub).catch(()=>{});
+      hint=Notification.permission==='denied'?messages.DENIED:messages[e.message]||messages.FAILED;
+    }finally{changing=false;update()}
+  }
+  async function inspect(force=false){
+    if(checking||changing||document.hidden)return;
+    checking=true;
+    try{
+      if(isOrganizer()){
+        const local=await mobileOffice.read().catch(()=>null);
+        const ok=!!local?.id&&!!local.key&&!local.key.extractable;
+        if(paired!==ok){paired=ok;refreshCards()}
+      }else paired=false;
+      if(!saved()||!supported())return;
+      if((saved()!==state.me||Notification.permission==='denied')&&!state.picking){await disconnect();return}
+      if(!active())return;
+      const reg=await ready();
+      reg.active?.postMessage({type:'pso-collect'});
+      if(!force&&Date.now()-checkedAt<900000)return;
+      const sub=await reg.pushManager.getSubscription();
+      if(changing||!active())return;
+      if(!sub||Notification.permission!=='granted'){
+        drop();hint=Notification.permission==='denied'?messages.DENIED:'Включите уведомления заново на этом устройстве.';update();return;
+      }
+      if(navigator.onLine===false)return;
+      const who=state.me;
+      const res=await request('status',who,sub);
+      if(changing||!active()||who!==state.me)return;
+      if(!res.active){drop();hint='Подключите уведомления заново.';update();return}
+      checkedAt=Date.now();
+      if(checkedAt-Number(store.get(opt+':checked')||0)>30*86400000&&(!isOrganizer()||paired)){
+        if((await request('bind',who,sub)).active)store.set(opt+':checked',String(checkedAt));
+      }
+      hint='';update();
+    }catch{
+      if(active()&&navigator.onLine!==false){hint='Связь с сервисом не подтверждена. Проверим при следующем открытии.';update()}
+    }finally{checking=false}
+  }
+
+  const fingerprint=mk=>D.months[mk]?.confirm?.digest?.slice(0,24)||'';
+  const readKey=mk=>'dezh:working:'+state.me+':'+mk+':'+fingerprint(mk);
+  function published(mk){
+    const m=D.months[mk];
+    return mk>=C.ownerCycle&&m?.status==='final'&&!!m.finalization?.ownerDecision&&
+      m.finalization.digest===m.confirm?.digest&&!!m.final_at;
+  }
+  function seen(mk){
+    if(state.me&&published(mk))store.set(readKey(mk),'1');
+    if(live?.month===mk&&live.kind==='final'&&published(mk))live=null;
+  }
+  function ownerReady(mk){
+    return isOrganizer()&&(paired||!!device)&&mk>=C.ownerCycle&&
+      D.months[mk]?.status==='preliminary'&&awaitingOwner(D.months[mk].confirm);
+  }
+  const finals=()=>MK.filter(k=>k>=mkOf(siteNow())&&published(k)&&!store.get(readKey(k)));
+  function action(kind,mk,headline,action){
+    return `<button type="button" class="entry alert-card" data-act="alert-open" data-kind="${kind}" data-mk="${mk}">
+      <span class="entry-icon">${symbol(kind==='ready'?'check':kind==='wish'?'pen':'calendar')}</span>
+      <span class="entry-label"><b>${esc(headline)}</b><small>${esc(monthTitle(mk))} · ${esc(action)}</small></span>${symbol('right')}</button>`;
+  }
+  function cards(){
+    if(!state.me||state.picking)return '';
+    const waiting=deferred||(live&&!available(live)&&live.until>=clockNow()?live:null);
+    const output=[];
+    if(waiting)output.push(action('pending',waiting.month,noticeText(waiting),'Открыть в приложении'));
+    for(const mk of PRE.filter(ownerReady))if(mk!==waiting?.month)
+      output.push(action('ready',mk,'Все врачи согласились','Перейти к утверждению'));
+    for(const mk of finals())if(mk!==waiting?.month)
+      output.push(action('final',mk,'Рабочий график утверждён','Открыть график'));
+    return output.join('');
+  }
+  function refreshCards(){
+    const target=document.getElementById('scheduleAlerts');
+    if(target)target.innerHTML=cards();
+    badge();
+  }
+  function noticeText(n){
+    return {review:'Проверьте предварительный график',again:'Нужно согласовать график',
+      ready:'Все врачи согласились',final:'Рабочий график утверждён',wish:'Подайте пожелания'}[n.kind];
+  }
+  function wishDue(mk){
+    if(!state.me||D.months[mk])return false;
+    const submitted=store.get('dezh:sent:'+state.me+':'+mk);
+    if(live?.kind==='wish'&&live.month===mk&&clockNow()<=live.until&&
+        (!submitted||Date.parse(submitted)<live.at))return true;
+    // No public, named list of respondents. Show the deadline on this device
+    // without inferring non-receipt from the anonymous counts.
+    const now=siteNow(),d=wall(now);
+    return !submitted&&mk===shiftMonth(mkOf(now),1)&&[1,5,10,13,14,15].includes(d.getUTCDate())&&d.getUTCHours()>=10;
+  }
+  function hasNew(){
+    return !!state.me&&!!(deferred||PRE.some(ownerReady)||finals().length||
+      (live&&live.until>=clockNow()&&!available(live))||wishDue(wishTarget(siteNow()).mk));
+  }
+  function available(n){
+    if(n.kind==='wish')return true;
+    const m=D.months[n.month];
+    return !!m&&(m.version>n.version || (m.version===n.version&&fingerprint(n.month)===n.digest&&
+      (n.kind!=='final'||published(n.month))));
+  }
+  function showMonth(mk){
+    if(!D.months[mk])return;
+    leaveOffice();state.picking=false;state.tab='all';state.month=mk;
+    state.sel=myKeys(state.me,mk)[0]||mk+'-01';state.focus=null;state.view='grid';
+    store.set('dezh:tab','all');seen(mk);render();badge();
+  }
+  function blocked(){
+    return !!(enrolling||changing||editor?.busy()||editor?.dirty()||editor?.editing()||editor?.confirming()||ackBusy.size||
+      sendingWishes.size||Object.keys(ackNo).length||Object.values(ackEditing).some(Boolean)||
+      officeCode.value||document.querySelector('dialog[open]:not(#ackSheet)')||
+      document.activeElement?.matches('input,textarea,select')||(state.tab==='files'&&printReady));
+  }
+  function remember(n){
+    deferred=n;refreshCards();
+    try{sessionStorage.setItem(routeKey,JSON.stringify({n,at:Date.now()}))}catch{}
+  }
+  function forget(){
+    deferred=null;
+    try{sessionStorage.removeItem(routeKey)}catch{}
+  }
+  async function refresh(n){
+    // Never redirect or present stale content as the month that was tapped.
+    if(refreshPending)return;
+    refreshPending=true;
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+    try{
+      const res=await fetch(location.href.split('#')[0],{cache:'reload',credentials:'omit',redirect:'error',signal:ctrl.signal});
+      if(!res.ok)throw Error();
+      const source=new DOMParser().parseFromString(await res.text(),'text/html').getElementById('data')?.textContent;
+      const m=JSON.parse(source||'{}').months?.[n.month];
+      if(!m || m.version<n.version || m.version===n.version&&(m.confirm?.digest?.slice(0,24)!==n.digest||
+          n.kind==='final'&&m.status!=='final') || source===document.getElementById('data').textContent)throw Error();
+      if(deferred!==n||blocked()||!active())return;
+      location.reload();
+    }catch{if(deferred===n)toast('Обновление пока недоступно. Повторите в «Мои».')}
+    finally{clearTimeout(timer);refreshPending=false}
+  }
+  async function open(n,restored=false){
+    if(!n||!active()||n.kind==='ready'&&!isOrganizer())return;
+    document.getElementById('toast').hidden=true;
+    document.getElementById('ackSheet')?.close();
+    if(blocked()||state.picking){
+      remember(n);toast('Завершите правки. Уведомление сохранено в «Мои».');return;
+    }
+    forget();
+    if(live?.kind===n.kind&&live.month===n.month)live=null;
+    if(n.kind==='wish'){
+      if(shiftMonth(mkOf(siteNow()),1)!==n.month||wall(siteNow()).getUTCDate()>DL||D.months[n.month]){
+        toast('Приём на этот месяц завершён');refreshCards();return;
+      }
+      leaveOffice();wishSignals.selectedMonth=n.month;state.tab='wish';store.set('dezh:tab','wish');
+      render();void refreshWishSignals(true);return;
+    }
+    if(n.kind==='ready'&&!published(n.month))return openReady(n.month);
+    if(!available(n)){
+      leaveOffice();state.tab='me';store.set('dezh:tab','me');remember(n);render();
+      if(!restored)await refresh(n);
+      return;
+    }
+    showMonth(n.month);
+    if(D.months[n.month].version>n.version)toast('Открыта более новая версия графика');
+    if(PRE.includes(n.month))void checkVotes(n.month);
+  }
+  async function openReady(mk){
+    if(!isOrganizer()||mk<C.ownerCycle)return;
+    if(blocked()){toast('Сначала завершите правки');return}
+    state.tab='me';store.set('dezh:tab','me');officeY=0;render();
+    // The signed dashboard re-checks readiness. Never call a mutation on open.
+    await openOffice(mk);
+  }
+  function allowed(n){
+    return n?.v===1 && ['review','again','wish','final','ready'].includes(n.kind)&&
+      /^20\d\d-(0[1-9]|1[0-2])$/.test(n.month)&&n.month>=C.ownerCycle&&
+      Number.isSafeInteger(n.at)&&Number.isSafeInteger(n.until)&&Number.isSafeInteger(n.version)&&
+      (n.kind==='wish'?n.version===0&&n.digest==='':n.version>0&&/^[a-f0-9]{24}$/.test(n.digest))&&
+      (n.kind!=='ready'||isOrganizer());
+  }
+  function onMessage(event){
+    const {type,notice:n}=event.data||{};
+    if(!active()||event.source?.scriptURL!==new URL('sw.js',home).href||!allowed(n))return;
+    if(type==='pso-open'){
+      event.source.postMessage({type:'pso-read',notice:n});
+      const id=[n.month,n.kind,n.at].join('/');
+      if(lastOpen===id)return;
+      lastOpen=id;void open(n);return;
+    }
+    if(type!=='pso-notice')return;
+    live=n;
+    refreshCards();updateWishStatus();
+    if(!document.hidden)toast(monthTitle(n.month)+' · '+noticeText(n));
+    if(n.kind!=='wish'&&!document.hidden&&inOffice()&&editor?.awaitingRelease(n.month))void editor.refresh(n.month);
+    if(n.kind==='ready')voteUpdated.delete(n.month);
+    if(PRE.includes(n.month))void checkVotes(n.month);
+    else if(n.kind==='ready'&&!document.hidden&&inOffice()&&editor?.canRefreshVotes(n.month))void editor.refresh(n.month);
+  }
+  function handle(button){
+    const {act,kind,mk}=button.dataset;
+    if(act==='alert-toggle'){void toggle();return true}
+    if(act!=='alert-open')return false;
+    if(kind==='ready')void openReady(mk);
+    if(kind==='final')showMonth(mk);
+    if(kind==='pending')void open(deferred||live);
+    return true;
+  }
+  function start(){
+    sw?.addEventListener('message',onMessage);
+    function resume(){if(!document.hidden)void inspect()}
+    sw?.addEventListener('controllerchange',()=>{registration=null;void inspect(true)});
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('pageshow',resume);
+    window.addEventListener('online',()=>void inspect(true));
+    if(active())try{
+      const item=JSON.parse(sessionStorage.getItem(routeKey));
+      if(item&&Math.abs(Date.now()-item.at)<600000&&allowed(item.n))void open(item.n,true);
+      else forget();
+    }catch{forget()}
+    void inspect();
+  }
+  function resetProfile(){hint='';paired=false;live=null;forget();void inspect(true)}
+  return {control,handle,start,inspect,cards,seen,hasNew,wishDue,showMonth,resetProfile,
+    changing:()=>changing||refreshPending,disconnect,active,paired:()=>{paired=true;hint='';refreshCards();update()},
+    revoked:()=>{paired=false;refreshCards();if(saved()===C.organizer)void disconnect()}};
+}
+
+const phoneAlerts=dutyAlerts();
 let wishSignals = {status:'idle',periods:[],requested:0,lastSuccess:0,selectedMonth:null,loading:false};
 function activePeriods(now) {
   const first = wishTarget(now).mk;
@@ -2478,10 +2898,11 @@ function wishPeriodText(t) {
 function renderWishEntry() {
   const t = selectedWishTarget(siteNow());
   const sent = state.me && store.get('dezh:sent:'+state.me+':'+t.mk);
+  const remind=t.open&&phoneAlerts.wishDue(t.mk);
   return `<button type="button" class="entry" data-act="tab" data-tab="wish">
     <span class="entry-icon">${symbol('pen')}</span>
     <span class="entry-label"><b>Пожелания на ${esc(monthGen(t.mk))}</b>
-    <small>${sent?'Запрос отправлен · проверить даты':esc(wishPeriodText(t))}</small></span>${symbol('right')}</button>`;
+    <small>${remind?(wall(siteNow()).getUTCDate()===DL?'Сегодня последний день приёма':'Срок подачи — до 15-го включительно'):sent?'Запрос отправлен · проверить даты':esc(wishPeriodText(t))}</small></span>${symbol('right')}</button>`;
 }
 function renderPeriodChooser() {
   if (!WISH_SIGNALS_URL) return '';
@@ -3101,6 +3522,7 @@ function render(keepScroll) {
   if(inOffice()&&(!isOrganizer()||state.tab!=='me'))leaveOffice();
   navTabs.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===state.tab?'page':'false'));
   moveLens();
+  if(state.tab==='all')phoneAlerts.seen(state.month);
   view.dataset.screen = state.tab;
   view.innerHTML = state.tab==='me'?renderMe():state.tab==='all'?renderAll():state.tab==='wish'?renderWish():renderFiles();
   if(keepReminders&&view.querySelector('details.reminders'))view.querySelector('details.reminders').open=true;
@@ -3122,6 +3544,7 @@ function render(keepScroll) {
   lastRoute=route; lastDay=state.sel;
   syncWishNotices();
   refreshVisibleWishStatus();
+  badge();
   const note=document.getElementById('note');
   if (note) note.addEventListener('input',()=>{
     W.note=note.value;saveWish();
@@ -3217,9 +3640,14 @@ document.querySelector('.tabs').addEventListener('click', e => {
   leaveOffice();
   state.tab = b.dataset.tab; state.picking = false; store.set('dezh:tab', state.tab); render();
 });
-view.addEventListener('click', e => {
+view.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
+  if(phoneAlerts.handle(b))return;
+  if(a==='reply-here'){
+    const reply=view.querySelector('[data-reply-month="'+b.dataset.mk+'"]');
+    reply?.focus({preventScroll:true});reply?.scrollIntoView({behavior:scrollMode(),block:'start'});return;
+  }
   if(a==='jump'){showDay(b.dataset.k);return;}
   if(a==='office-open'){void openOffice();return;}
   if(a==='checkvotes'){void checkVotes(b.dataset.mk,true);return;}
@@ -3229,8 +3657,18 @@ view.addEventListener('click', e => {
   }
   if(a==='refreshwishes'){void refreshWishSignals(true);return;}
   if(a==='reviewwish'){if(checkWishBeforeSend(selectedWishTarget(siteNow()).mk))toast('В локальном выборе противоречий нет. Серверная заявка не сверена.');return;}
-  if (a === 'me') { state.me = b.dataset.id; state.picking = false; store.set('dezh:me', state.me); W = null; wKey = null; anchor=null;state.focus=null;ackNo={}; render(); badge(); ackNotice(); refreshVotes(); return; }
+  if (a === 'me') {
+    const next=b.dataset.id;
+    if(!IDS.includes(next)||phoneAlerts.changing())return;
+    if(next!==state.me&&phoneAlerts.active()){
+      if(!confirm('При смене профиля уведомления прежнего врача на этом устройстве выключатся. Сменить профиль?'))return;
+      if(!await phoneAlerts.disconnect()){toast('Не удалось отключить уведомления. Проверьте связь.');return}
+    }
+    state.me=next;state.picking=false;store.set('dezh:me',state.me);
+    W=null;wKey=null;anchor=null;state.focus=null;ackNo={};phoneAlerts.resetProfile();render();ackNotice();refreshVotes();return;
+  }
   if (a === 'change') {
+    if(phoneAlerts.changing()){toast('Дождитесь подключения уведомлений');return}
     if(enrolling||editor?.busy()){toast('Дождитесь ответа кабинета');return}
     if(editor?.dirty()&&!confirm('Сменить профиль? Несохранённые правки ЕЮ будут потеряны.'))return;
     forgetEditor();state.picking=true;render();return;
@@ -3285,7 +3723,7 @@ view.addEventListener('click', e => {
   }
   if (a === 'ackretry') { const p = localAck(b.dataset.mk); if (p) sendAck(b.dataset.mk, p.ok, true); return; }
   if (a === 'ackchange') { ackEditing[ackKey(b.dataset.mk)] = true; render(true); return; }
-  if (a === 'ackview') { state.tab = 'all'; state.month = b.dataset.mk; state.sel=myKeys(state.me,state.month)[0]||state.month+'-01';state.focus=null;state.view = 'grid'; store.set('dezh:tab', 'all'); render(); return; }
+  if (a === 'ackview') { phoneAlerts.showMonth(b.dataset.mk); return; }
   // Для печати
   if (a === 'phimport') { const f = document.getElementById('phfile'); if (f) f.click(); return; }
   if (a === 'pprep') {
@@ -3376,6 +3814,8 @@ function refreshActive() {
   if (document.hidden) return;
   const prev=lastDisplay;
   lastDisplay=siteNow();
+  if(inOffice()&&!backFromSleep&&navigator.onLine!==false&&editor?.awaitingRelease()&&Date.now()-editor.loadedAt()>=60000)
+    void editor.refresh();
   if (ymd(lastDisplay)!==ymd(prev)) refreshTimeDisplay(prev);
   else if (!inOffice()&&(state.tab==='me'||state.tab==='all') && !Object.keys(ackNo).length &&
            !view.querySelector('input:focus,textarea:focus,select:focus')) render(true);
@@ -3394,6 +3834,7 @@ setupOffice();
 if(activation===null)ackNotice();
 void syncTime().then(refreshVotes);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
+phoneAlerts.start();
 </script>
 <script>
 /* ---------- Автообновление: при открытии и при возврате в приложение сверяем код страницы с версией на сайте ---------- */
@@ -3409,7 +3850,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   const mine = new Set(texts(document));
   let last = 0, box = null;
   // Не перезагружаем, пока человек заполняет пожелания или телефоны, — тогда только предлагаем обновиться
-  function busy() { try { return document.querySelector('dialog[open]') || inOffice() || enrolling || editor?.busy() || editor?.dirty() || state.tab === 'wish' || state.tab === 'files' || Object.keys(ackNo).length || sendingWishes.size || ackBusy.size > 0 || Object.keys(ackNo).length > 0 || Object.values(ackEditing).some(Boolean); } catch (e) { return false; } }
+  function busy() { try { return phoneAlerts.changing() || document.querySelector('dialog[open]') || inOffice() || enrolling || editor?.busy() || editor?.dirty() || state.tab === 'wish' || state.tab === 'files' || Object.keys(ackNo).length || sendingWishes.size || ackBusy.size > 0 || Object.keys(ackNo).length > 0 || Object.values(ackEditing).some(Boolean); } catch (e) { return false; } }
   function toast(text, onUpdate) {
     if (box) box.remove();
     box = document.createElement('div');

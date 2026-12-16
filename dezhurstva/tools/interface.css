@@ -246,8 +246,8 @@ nav.tabs{
 .ack :is(.pending,.done),.review-note,.wish-validation{border-radius:12px;padding:12px;background:#152d3f;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .ack .pending,.wish-validation{background:#3d3028;color:#ffe2c3}
 .ack .done.no,.ack-final-notice{background:#36232d;color:var(--no)}
-.review-note{padding:12px 14px;color:#ffe2b9;background:#3a302b;white-space:normal}
-.review-note .link{margin-top:4px}
+.review-note.link{padding:7px 10px;justify-content:space-between;gap:4px;color:#ffe2b9;background:#382e28;white-space:normal;text-align:left;font-size:.88rem}
+.review-note .glyph{transform:rotate(90deg);width:1rem;height:1rem;flex-shrink:0}
 
 /* Общий график. Часы и фамилии остаются текстом даже при выключенном цвете. */
 .now{padding:3px 14px;gap:0;container-type:inline-size}
@@ -275,6 +275,8 @@ nav.tabs{
 }
 .day .n{font-weight:665}
 .day .w,.day .t{font-size:min(.87rem,4.28vw);font-weight:680;color:var(--c);white-space:nowrap;letter-spacing:-.015em}
+.calendar-card .day .n{font-size:min(.88rem,4.3vw);font-weight:610}
+.calendar-card .day .w{font-size:min(.98rem,4.8vw);font-weight:735;letter-spacing:-.022em}
 .day.off{background:var(--off-fill);border-color:var(--off-line);color:var(--warn)}
 .day.hol::after,.legend .hol{background:var(--warn);width:5px;height:5px;border-radius:50%}
 .day.hol::after{position:absolute;content:"";top:4px;right:4px}
@@ -434,6 +436,7 @@ details[open]{padding-bottom:16px}
   .cal,.wdrow{gap:3px}
   .day{min-height:49px;border-radius:9px}
   .day .n{font-size:.94rem}
+  .calendar-card .day .n{font-size:min(.85rem,4.3vw)}
   .mbar h2{font-size:1.07rem}
   .names .name{padding:9px}
   .summary-grid strong{font-size:1.12rem}
@@ -497,4 +500,25 @@ details[open]{padding-bottom:16px}
 @media(forced-colors:active){
   .day,.btn,.chip,.tab,.entry,.field button{border:1px solid ButtonText}
   .day.sel,[aria-current=page],[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+}
+
+/* One control in “Мои”. The label stays readable at iOS text sizes. */
+#scheduleAlerts{display:grid;gap:var(--space)}
+#scheduleAlerts:empty,.alert-hint:empty{display:none}
+.alert-card{border-color:#33615f;background:linear-gradient(120deg,#123937,#13273b)}
+.alert-card .entry-icon{background:#1b4946}
+.alert-card small{color:#bde2dc}
+.alert-switch{display:flex;min-height:54px;padding:9px 14px;gap:9px;flex-wrap:wrap;align-items:center;font-size:.91rem}
+.alert-switch b{font-weight:640;letter-spacing:-.01em}
+.alert-switch>span{display:inline-flex;gap:4px;align-items:center;margin-left:auto;color:var(--mint);font-size:.87rem;font-weight:620}
+.alert-switch span .glyph{height:1em;width:1em;stroke-width:2.5}
+.alert-switch[aria-checked=true]>.glyph{color:var(--mint)}
+.alert-switch[aria-checked=true]{border-color:#306260;background:#102831}
+.alert-switch:disabled{cursor:wait}
+.alert-hint{color:var(--text-2);font-size:.86rem;padding:8px 6px 0}
+.calendar-layout .ack{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 14px)}
+.calendar-layout .ack:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+@media(max-width:370px){
+  .alert-switch{padding-inline:11px;gap:6px}
+  .alert-switch>span{font-size:.82rem}
 }
