@@ -15,13 +15,27 @@
 [hidden]{display:none!important}
 html,body{height:100%;width:100%;margin:0;overflow:hidden}
 html,body{overscroll-behavior:none}
+/* The installed iOS window can launch with a short initial containing block.
+   Both roots must extend to the full viewport before its first resize. */
+@media (display-mode:standalone),(display-mode:fullscreen) {
+  @supports (-webkit-touch-callout:none) {
+    html,body{height:100vh}
+  }
+}
+html.ios-home,html.ios-home body{height:100vh}
+html.ios-home{min-height:var(--home-min,0px)}
 /* One full-height scrolling surface, including the strip below the glass.
    The only bottom spacer belongs to the end of the content. */
 #appFrame{
+  --safe-top:env(safe-area-inset-top,0px);
   position:relative;height:var(--page-height,100%);display:flex;flex-direction:column;
-  min-height:0;overflow:hidden;padding-top:env(safe-area-inset-top,0px);
+  min-height:0;overflow:hidden;
 }
 #appFrame>main{flex:1 1 0}
+#appFrame::after{
+  content:"";position:absolute;inset:0 0 auto;height:var(--safe-top);pointer-events:none;z-index:10;
+  background:linear-gradient(to bottom,rgba(5,15,26,.67),rgba(5,15,26,.48) 52%,rgba(5,15,26,0));
+}
 body{font-weight:475;background:radial-gradient(ellipse 650px 440px at 75% -12%,#0b2b38,transparent 88%);font-variant-numeric:tabular-nums}
 body,button,input,textarea,select{font-family:var(--sans)}
 h1,h2,h3,h4,p,ul,dl,dd{margin:0}
@@ -66,6 +80,7 @@ main{
 @media(orientation:landscape) and (max-height:500px){.top{padding-block:3px 6px}}
 
 .top .wrap,.who-row,.between,.hero-head,.shift-meta,.line,.lh,.info-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top .wrap{padding-top:var(--safe-top)}
 .top h1{display:flex;align-items:center;gap:.24em;font-size:min(1.35rem,6.7vw);white-space:nowrap;font-weight:735}
 .top h1 b{font-weight:700;color:var(--mint)}
 .brand{width:1.43em;height:1.43em;margin-right:.23em}
@@ -92,7 +107,7 @@ main{
 /* The wrapper is transparent and passes gestures through around the capsule. */
 .tabs-wrap{
   --side:max(6.45vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
-  --lift:clamp(10px,calc(env(safe-area-inset-bottom,0px) - 4px),min(26px,3.55vh));
+  --lift:clamp(9px,calc(env(safe-area-inset-bottom,0px) - 8px),min(22px,3vh));
   position:absolute;inset:auto 0 0;z-index:9;pointer-events:none;
   padding:0 var(--side) var(--lift);
 }

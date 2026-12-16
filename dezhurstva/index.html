@@ -34,13 +34,27 @@
 [hidden]{display:none!important}
 html,body{height:100%;width:100%;margin:0;overflow:hidden}
 html,body{overscroll-behavior:none}
+/* The installed iOS window can launch with a short initial containing block.
+   Both roots must extend to the full viewport before its first resize. */
+@media (display-mode:standalone),(display-mode:fullscreen) {
+  @supports (-webkit-touch-callout:none) {
+    html,body{height:100vh}
+  }
+}
+html.ios-home,html.ios-home body{height:100vh}
+html.ios-home{min-height:var(--home-min,0px)}
 /* One full-height scrolling surface, including the strip below the glass.
    The only bottom spacer belongs to the end of the content. */
 #appFrame{
+  --safe-top:env(safe-area-inset-top,0px);
   position:relative;height:var(--page-height,100%);display:flex;flex-direction:column;
-  min-height:0;overflow:hidden;padding-top:env(safe-area-inset-top,0px);
+  min-height:0;overflow:hidden;
 }
 #appFrame>main{flex:1 1 0}
+#appFrame::after{
+  content:"";position:absolute;inset:0 0 auto;height:var(--safe-top);pointer-events:none;z-index:10;
+  background:linear-gradient(to bottom,rgba(5,15,26,.67),rgba(5,15,26,.48) 52%,rgba(5,15,26,0));
+}
 body{font-weight:475;background:radial-gradient(ellipse 650px 440px at 75% -12%,#0b2b38,transparent 88%);font-variant-numeric:tabular-nums}
 body,button,input,textarea,select{font-family:var(--sans)}
 h1,h2,h3,h4,p,ul,dl,dd{margin:0}
@@ -85,6 +99,7 @@ main{
 @media(orientation:landscape) and (max-height:500px){.top{padding-block:3px 6px}}
 
 .top .wrap,.who-row,.between,.hero-head,.shift-meta,.line,.lh,.info-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top .wrap{padding-top:var(--safe-top)}
 .top h1{display:flex;align-items:center;gap:.24em;font-size:min(1.35rem,6.7vw);white-space:nowrap;font-weight:735}
 .top h1 b{font-weight:700;color:var(--mint)}
 .brand{width:1.43em;height:1.43em;margin-right:.23em}
@@ -111,7 +126,7 @@ main{
 /* The wrapper is transparent and passes gestures through around the capsule. */
 .tabs-wrap{
   --side:max(6.45vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
-  --lift:clamp(10px,calc(env(safe-area-inset-bottom,0px) - 4px),min(26px,3.55vh));
+  --lift:clamp(9px,calc(env(safe-area-inset-bottom,0px) - 8px),min(22px,3vh));
   position:absolute;inset:auto 0 0;z-index:9;pointer-events:none;
   padding:0 var(--side) var(--lift);
 }
@@ -999,31 +1014,39 @@ function moveLens() {
   lensAt = i;
 }
 
-// On some Home Screen launches the visual viewport omits the status bar
-// even in an edge-to-edge window. Only correct a verified single-inset gap.
-// A physical display height is never assigned to a zoomed document.
-function pageExtent({layout,visual,offset,editing,phone,width,sw,sh,top,painted}){
-  if(!Number.isFinite(layout)||layout<=0)return {height:'',keyboard:false};
-  const visible=Number.isFinite(visual)&&visual>0?visual:layout;
-  const keyboard=!!editing && layout-visible>85;
-  let bound=Math.min(layout,visible+(keyboard&&Number.isFinite(offset)?Math.max(0,offset):0));
-  if(phone&&!keyboard&&top>0&&width>0&&layout>width&&sh>sw&&sw>0){
-    const ratio=width/sw;
-    const expected=Math.round(ratio*sh);
-    // Check the aspect ratio independently from both viewport heights.
-    const oneInset=d=>d>0&&d<=top+4&&
-      (Math.abs(d-top)<=Math.max(2,top*.15)||Math.abs(d-top*ratio)<=3);
-    if(ratio>=.72&&ratio<=1.12&&oneInset(expected-bound)&&
-       (expected<=layout+1||painted?.(expected-2))){
-      bound=expected;
-    }else if(oneInset(layout-bound)&&expected>=layout-2){
-      bound=layout;
-    }
+// Standalone iOS may report the same short height in both clientHeight and
+// visualViewport. Keep the CSS viewport in charge until the keyboard opens.
+// Only correct a missing inset when the display aspect agrees at page zoom.
+function pageExtent({root,layout,visual,offset,editing,phone,width,sw,sh,top=0,reachable}){
+  const full=root>0?root:layout;
+  if(!(full>0))return {height:'',minimum:'',keyboard:false};
+  const visible=Number.isFinite(visual)&&visual>0?visual:full;
+  const keyboard=!!editing && full-visible>Math.max(85,top+12);
+  const px=n=>Math.round(n)+'px';
+  if(keyboard){
+    const shift=Number.isFinite(offset)?Math.max(0,offset):0;
+    return {height:px(Math.min(full,visible+shift)),minimum:'',keyboard};
   }
-  return {height:Math.abs(bound-layout)<1?'':Math.floor(bound)+'px',keyboard};
+  if(!phone){
+    return {height:visible<full-1?px(visible):'',minimum:'',keyboard};
+  }
+  const portrait=width>0&&width<full&&sh>sw&&sw>0;
+  const expected=portrait?Math.round(width*sh/sw):0;
+  const margin=Math.max(6,top+6);
+  const delta=expected-visible;
+  const fits=portrait&&top>0&&delta>=-2&&delta<=margin;
+  // In the short-window case extend the document itself. Hit testing outside
+  // the short window cannot establish the height of the physical display.
+  const minimum=fits&&delta>2?px(expected):'';
+  const overflow=full>visible+margin;
+  // Keep controls inside a genuinely smaller window until it expands.
+  const expand=minimum&&expected>full+1&&reachable?.(expected-2);
+  const height=expand?minimum:overflow?px(fits?expected:visible):'';
+  return {height,minimum,keyboard};
 }
 (function bindScreen() {
   const vv = window.visualViewport, frameBox=document.getElementById('appFrame');
+  const heading=appTitle.querySelector('.wrap');
   let frame=0, follow=0, stable=0;
   function measure() {
     frame=0;
@@ -1034,13 +1057,16 @@ function pageExtent({layout,visual,offset,editing,phone,width,sw,sh,top,painted}
     // or a wider page zoom still uses the entire visible width.
     const pinching=vv && vv.scale>1.025 && vv.width+2<document.documentElement.clientWidth;
     if (!pinching) {
-      const phone=(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)&&/iPhone|iPod/.test(navigator.userAgent);
-      const {height,keyboard}=pageExtent({
-        layout:document.documentElement.clientHeight,visual:vv?.height,offset:vv?.offsetTop,editing,phone,
-        width:document.documentElement.clientWidth,sw:screen.width,sh:screen.height,
-        top:parseFloat(getComputedStyle(frameBox).paddingTop)||0,
-        painted:y=>!!document.elementFromPoint(document.documentElement.clientWidth/2,y)
+      const phone=(navigator.standalone===true||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)&&/iPhone|iPod/.test(navigator.userAgent);
+      document.documentElement.classList.toggle('ios-home',phone);
+      const {height,minimum,keyboard}=pageExtent({
+        root:document.body.getBoundingClientRect().height,layout:document.documentElement.clientHeight,
+        visual:vv?.height,offset:vv?.offsetTop,editing,phone,
+        width:document.body.getBoundingClientRect().width,sw:screen.width,sh:screen.height,
+        top:parseFloat(getComputedStyle(heading).paddingTop)||0,
+        reachable:y=>!!document.elementFromPoint(document.body.clientWidth/2,y)
       });
+      if(rootStyle.getPropertyValue('--home-min')!==minimum)rootStyle.setProperty('--home-min',minimum);
       if(frameBox.style.getPropertyValue('--page-height')!==height)frameBox.style.setProperty('--page-height',height);
       frameBox.classList.toggle('keyboard',keyboard);
       if(!editing && (window.scrollY || window.scrollX))window.scrollTo(0,0);
@@ -1059,7 +1085,7 @@ function pageExtent({layout,visual,offset,editing,phone,width,sw,sh,top,painted}
   vv?.addEventListener('resize',next);
   vv?.addEventListener('scroll',next,{passive:true});
   if(window.ResizeObserver){
-    const ro=new ResizeObserver(next);ro.observe(tabsWrap);ro.observe(appTitle);ro.observe(document.documentElement);
+    const ro=new ResizeObserver(next);ro.observe(tabsWrap);ro.observe(appTitle);ro.observe(document.documentElement);ro.observe(document.body);
   }
   measure();
   resume();

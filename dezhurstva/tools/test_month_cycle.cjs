@@ -132,30 +132,33 @@ test('Four equal destinations stay in this window. Organizer entry is a profile 
   assert.doesNotMatch(block('async function openOffice(', 'function setupOffice('),/location[. ]|window.open|<iframe/);
 });
 
-test('Home Screen corrects a single missing status inset without using unscaled screen height',()=>{
+test('Installed app fills both edges even if layout and visual viewport both launch short',()=>{
   const ctx={};
   vm.runInNewContext(block('function pageExtent(', '(function bindScreen()'),ctx);
-  const sample={layout:706,visual:660,offset:0,editing:false,phone:true,width:326,sw:375,sh:812,top:53};
+  const sample={root:706,layout:660,visual:660,offset:0,editing:false,phone:true,width:326,sw:375,sh:812,top:53};
   const result=props=>ctx.pageExtent({...sample,...props});
   const h=props=>result(props).height;
-  // 1125 × 2436 at 115% page zoom. The display and content use different units.
-  assert.equal(h({}),'');
+  assert.equal(result({}).minimum,'706px');
+  assert.equal(h({reachable:()=>false}),'');
+  assert.equal(h({root:660,reachable:()=>false}),'');
+  assert.equal(result({root:660,reachable:()=>false}).minimum,'706px');
+  assert.equal(h({root:660,reachable:y=>y===704}),'706px');
   assert.equal(h({sw:326,sh:706}),'');
-  assert.equal(h({layout:812}),'706px');
-  assert.equal(h({layout:660,painted:y=>y===704}),'706px');
-  assert.equal(h({layout:660,painted:()=>false}),'');
-  assert.equal(h({layout:660,visual:660}),'');
-  assert.equal(h({layout:706,visual:706,sw:326}),'');
-  assert.equal(h({width:390,sw:390,layout:844,sh:844,visual:797,top:47}),'');
-  assert.equal(h({width:390,sw:390,layout:844,sh:844,visual:755,top:47}),'755px');
-  assert.equal(h({visual:660,phone:false}),'660px');
-  assert.equal(h({visual:660,top:0}),'660px');
+  assert.equal(h({layout:812,root:812}),'706px');
+  assert.equal(h({root:706,layout:706,visual:706,sw:326}),'');
+  assert.equal(h({width:390,sw:390,root:844,layout:797,sh:844,visual:797,top:47}),'');
+  assert.equal(h({width:390,sw:390,root:844,layout:844,sh:844,visual:755,top:47}),'755px');
+  assert.equal(h({phone:false}),'660px');
   assert.equal(h({visual:440,offset:38,editing:true}),'478px');
   assert(result({visual:440,offset:38,editing:true}).keyboard);
   assert(!result({editing:true}).keyboard);
   assert.equal(h({visual:0}),'');
   assert.equal(h({visual:undefined}),'');
-  assert.equal(h({layout:326,visual:326,width:706}),'');
+  assert.equal(h({root:326,layout:326,visual:326,width:706}),'');
+  const css=fs.readFileSync(path.join(__dirname,'interface.css'),'utf8');
+  assert(css.includes('html,body{height:100vh}')&&css.includes('display-mode:standalone'));
+  assert(css.includes('.top .wrap{padding-top:var(--safe-top)}'));
+  assert(!css.slice(css.indexOf('#appFrame{'),css.indexOf('#appFrame>main')).includes('padding-top:'));
 });
 
 test('Floating four-way navigation overlays scrolling content with a reachable end',()=>{
