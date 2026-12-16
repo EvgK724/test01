@@ -39,6 +39,9 @@ def main():
     for mk, m in data["months"].items():
         if m.get("status") != "preliminary":
             continue
+        if mk >= "2027-01":
+            print(f"{mk} — ответы сверяются по версии в приложении, утверждение только в кабинете ЕЮ")
+            continue
         c = m["confirm"]
         ver = c["version"]
         last = {}

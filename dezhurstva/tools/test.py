@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Проверка приложения в Chromium: вкладки, выбор себя, сетка, пожелания, ширины экрана, ошибки JS.
 Запуск из корня репозитория: python3 dezhurstva/tools/test.py [папка для скриншотов]"""
-import functools, http.server, json, pathlib, sys, threading
+import functools, http.server, json, pathlib, sys, threading, os, re
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -35,12 +35,27 @@ navigator.share = async d => { for (const f of d.files) { const u = new Uint8Arr
   window.__shared.push([f.name, f.type, String.fromCharCode(...u.slice(0, 5)), u.length]); } };"""
 
 
+def isolate(ctx):
+    """Run the historical November checks without fetching or posting any production data."""
+    ctx.set_default_timeout(4500)
+    ctx.route("https://**/*", lambda r: r.fulfill(status=200, json={}, headers={"Access-Control-Allow-Origin": "*"}))
+    html = (ROOT / "index.html").read_text()
+    content = re.search(r'(<script id="data" type="application/json">)(.*?)(</script>)', html, re.S)
+    frozen = json.loads(content[2])
+    for key in ("months", "pdf", "files"):
+        frozen[key] = {"2026-11": frozen[key]["2026-11"]}
+    ctx.route("**/index.html", lambda r: r.fulfill(body=html.replace(content[2], json.dumps(frozen)),
+                                                  content_type="text/html; charset=utf-8"))
+
+
 def page_at(b, when, width=390, height=844, me=None, tab=None, init=""):
-    ctx = b.new_context(viewport={"width": width, "height": height}, timezone_id="Asia/Yekaterinburg", locale="ru-RU", device_scale_factor=2)
+    ctx = b.new_context(viewport={"width": width, "height": height}, timezone_id="Asia/Yekaterinburg", locale="ru-RU", device_scale_factor=2, service_workers="block")
+    isolate(ctx)
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.clock.install(time=when)
+    pg.on("dialog", lambda dialog: dialog.accept())
     if me:
         init += f"localStorage.setItem('dezh:me', {json.dumps(me)});"
     if tab:
@@ -53,12 +68,19 @@ def page_at(b, when, width=390, height=844, me=None, tab=None, init=""):
 
 
 def pdf_read(body):
-    """pdfinfo и текст PDF (poppler)."""
-    import subprocess, tempfile
-    with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
-        f.write(body); f.flush()
-        return (subprocess.run(["pdfinfo", f.name], capture_output=True, text=True).stdout,
-                subprocess.run(["pdftotext", "-layout", f.name, "-"], capture_output=True, text=True).stdout)
+    """Check the actual page size and extracted text using pypdf, or fall back to poppler."""
+    import io, subprocess, tempfile
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+            f.write(body)
+            f.flush()
+            return (subprocess.run(["pdfinfo", f.name], capture_output=True, text=True, check=True).stdout,
+                    subprocess.run(["pdftotext", "-layout", f.name, "-"], capture_output=True, text=True, check=True).stdout)
+    pages = PdfReader(io.BytesIO(body)).pages
+    box = pages[0].mediabox
+    return (f"Pages:           {len(pages)}\n{box.width:.2f} x {box.height:.2f}", pages[0].extract_text())
 
 
 def hscroll(pg):
@@ -93,16 +115,16 @@ def clipped(pg):
 
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = p.chromium.launch(executable_path=os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
     # 1. Первый запуск: выбор себя
     ctx, pg = page_at(b, "2026-11-05T12:00:00+05:00")
     check(pg.locator(".name").count() == len(data["doctors"]), "выбор себя: все врачи")
     pg.screenshot(path=str(OUT / "01-pick.png"))
     pg.locator(".name", has_text="Клепиков").click()
     hero = text(pg.locator(".hero"))
-    check("сегодня в 16:18" in hero and "5 ноября" in hero, f"ближайшее дежурство Клепикова: {hero!r}")
-    check(pg.locator(".dlist li:not(.mark)").count() == 7, "7 дежурств в ноябре")
-    check("134 ч 48 мин" in text(pg.locator(".sum")), "сумма часов 134 ч 48 мин")
+    check("Сегодня" in hero and "16:18" in hero and "5 ноября" in hero, f"ближайшее дежурство Клепикова: {hero!r}")
+    check(pg.locator(".shift-list .shift-row").count() == 7, "7 дежурств в ноябре")
+    check("134 ч 48 мин" in text(pg.locator(".summary-grid")), "сумма часов 134 ч 48 мин")
     check(pg.locator('a[href^="webcal:"]').get_attribute("href").endswith("/cal/klepikov.ics"), "ссылка webcal")
     pg.screenshot(path=str(OUT / "02-me.png"), full_page=False)
     # 2. График: сейчас дежурит (5 ноября 03:00 — Алекешова с 4 ноября, праздник, до 08:00)
@@ -115,8 +137,8 @@ with sync_playwright() as p:
     check(pg.locator(".cal .day.hol").count() == 1, "праздник 4 ноября отмечен")
     check(pg.locator(".cal .day.mine").count() == 7, "мои дни подсвечены")
     codes = pg.eval_on_selector_all(".cal .day .w", "els => [...new Set(els.map(e => e.textContent))]")
-    check(all(len(c) == 2 and c[0].isupper() and c[1].islower() for c in codes) and len(codes) == len(set(codes)) == 7
-          and {"Лк", "Ло", "Кл", "Ка", "Ом"} <= set(codes), f"в сетке по две буквы, без совпадений: {sorted(codes)}")
+    check(all(len(c) in (2, 3) and c[0].isupper() and c[1].islower() for c in codes) and len(codes) == len(set(codes)) == 7
+          and {"Лек", "Лео", "Кл", "Ка", "Ом"} <= set(codes), f"в сетке две или три буквы, без совпадений: {sorted(codes)}")
     gap = pg.evaluate("""() => { let worst = 99; for (const d of document.querySelectorAll('.cal .day')) {
         const n = d.querySelector('.n'), w = d.querySelector('.w'); if (!w) continue;
         worst = Math.min(worst, w.getBoundingClientRect().top - n.getBoundingClientRect().bottom); } return worst; }""")
@@ -124,12 +146,12 @@ with sync_playwright() as p:
     pg.screenshot(path=str(OUT / "03-grid.png"), full_page=False)
     pg.locator('.cal .day[data-k="2026-11-01"]').click()
     dc = pg.locator(".daycard").inner_text()
-    check("Лекерова" in dc and "08:00 → 08:00" in dc and "сутки" in dc, f"карточка дня 1 ноября: {dc!r}")
-    pg.locator('.chip[data-id="leonard"]').click()
+    check("Лекерова" in dc and "08:00 → 08:00" in dc and "24 ч" in dc.replace("\xa0"," "), f"карточка дня 1 ноября: {dc!r}")
+    pg.select_option("#doctorFilter", "leonard")
     check(pg.locator(".cal .day.hit").count() == 4, "подсветка Леонарда: 4 пятницы")
     pg.locator('.seg button[data-v="list"]').click()
     check(pg.locator(".dlist li").count() == 4, "список с фильтром: 4 строки")
-    pg.locator('.chip[data-id=""]').click()
+    pg.select_option("#doctorFilter", "")
     one = pg.evaluate("""() => [...document.querySelectorAll('.dlist b.nm')].every(b => b.getClientRects().length === 1 && b.scrollWidth <= b.clientWidth + 1)""")
     check(one, "в списке фамилии в одну строку, без переноса")
     pg.screenshot(path=str(OUT / "04-list.png"), full_page=False)
@@ -145,7 +167,7 @@ with sync_playwright() as p:
     # 3. Пожелания (сегодня 12 октября → декабрь, до 15 ноября)
     ctx, pg = page_at(b, "2026-10-12T21:00:00+05:00", me="omutov", tab="wish")
     h = text(pg.locator("#view .card").first)
-    check("декабрь 2026" in h and "15 ноября" in h, f"пожелания на декабрь до 15 ноября: {h[:90]!r}")
+    check("декабрь 2026" in h.lower() and "15 ноября" in h, f"пожелания на декабрь до 15 ноября: {h[:90]!r}")
     check(pg.locator('.wcal .day[data-k="2026-12-31"]').get_attribute("class").count("off") == 1, "31 декабря 2026 — выходной по переносу")
     pg.locator('.brush button[data-v="no"]').click()
     pg.locator('.toggle[data-act="range"]').click()
@@ -155,12 +177,13 @@ with sync_playwright() as p:
     pg.locator('.brush button[data-v="yes"]').click()
     pg.locator('.wcal .day[data-k="2026-12-19"]').click()
     pg.locator('.wdrow.no button[data-i="0"]').click()
-    pg.locator('.wdrow.yes button[data-i="4"]').click()
+    check(pg.locator('.wdrow.yes button[data-i="4"]').is_disabled(), "пятница 4 декабря уже исключена")
+    pg.locator('.wdrow.yes button[data-i="6"]').click()
     pg.locator('button[data-act="qmode"][data-f="total"][data-v="max"]').click()
     pg.locator('button[data-act="qn"][data-f="total"][data-d="1"]').click()
     pg.fill("#note", "Не ставить подряд с выходными")
     s = pg.locator("#summary").inner_text()
-    check("Не ставить: пн; 1–5" in s and "Хочу: пт; 19" in s and "всего не больше 5" in s and "Комментарий: Не ставить подряд" in s, f"итог пожеланий: {s!r}")
+    check("Не ставить: пн; 1–5" in s and "Хочу: вс; 19" in s and "всего не больше 5" in s and "Комментарий: Не ставить подряд" in s, f"итог пожеланий: {s!r}")
     cfg = json.loads((ROOT / "data" / "config.json").read_text())["form"]
     if cfg.get("action"):
         posted = []
@@ -208,7 +231,8 @@ with sync_playwright() as p:
     check(not any(x in body for x in ("Давыдова", "ДАВЫДОВА")) and "davydova" not in data["doctors"] and "davydova" in excl, "Давыдовой нет в приложении")
     ctx.close()
     # Размер текста iPhone (Dynamic Type): -apple-system-body 23 px вместо 17 → шрифт приложения ×1,35
-    ctx = b.new_context(viewport={"width": 390, "height": 844})
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+    isolate(ctx)
     pg = ctx.new_page()
     pg.add_init_script("""(() => { const s = CSS.supports.bind(CSS);
       CSS.supports = (a, v) => (a === 'font' && v === '-apple-system-body') ? true : s(a, v);
@@ -280,12 +304,14 @@ with sync_playwright() as p:
     check("Pages:           1" in info and "Врач, телефон" in txt and fake["klepikov"] in txt and "8 900 111-22-33" in txt
           and all(fake[d] in txt for d in M11o if d != "omutov"), "PDF для печати: один лист, телефоны у всех фамилий")
     (tmp / "print.pdf").write_bytes(pdf_b)
-    subprocess.run(["pdftoppm", "-r", "50", "-png", "-singlefile", str(tmp / "print.pdf"), str(OUT / "07-print-pdf")], check=True)
+    import shutil
+    if shutil.which("pdftoppm"):
+        subprocess.run(["pdftoppm", "-r", "50", "-png", "-singlefile", str(tmp / "print.pdf"), str(OUT / "07-print-pdf")], check=True)
     z = zipfile.ZipFile(io.BytesIO(base64.b64decode(b64)))
     import openpyxl
     ws = openpyxl.load_workbook(io.BytesIO(base64.b64decode(b64))).worksheets[0]
     a_col = [ws.cell(r, 1).value for r in range(3, 13)]
-    check(a_col[0] == "Врач, телефон" and a_col[2] == f"КЛЕПИКОВ {fake['klepikov']}" and "ОМУТОВ 8 900 111-22-33" in a_col,
+    check(a_col[0] == "Врач, телефон" and a_col[2] == f"КЛЕПИКОВ\n{fake['klepikov']}" and "ОМУТОВ\n8 900 111-22-33" in a_col,
           f"файл для печати: телефоны у фамилий {a_col[:3]}")
     check(ws.cell(5, 6).value == "+", "в файле для печати те же «+»")
     wv = openpyxl.load_workbook(io.BytesIO(base64.b64decode(b64)), data_only=True).worksheets[0]
@@ -307,15 +333,18 @@ with sync_playwright() as p:
     DD = json.loads(mm.group(2).replace("<\\/", "</"))
     order = DD["months"]["2026-11"]["order"]
     dec_days = [f"2026-12-{d:02d}" for d in range(1, 32)]
+    DD["months"] = {"2026-11": DD["months"]["2026-11"]}
     DD["months"]["2026-12"] = {"title": "Декабрь 2026", "order": order, "shift": DD["months"]["2026-11"]["shift"],
         "off": DD["cal"]["2026-12"]["off"], "duty": {k: [order[i % len(order)]] for i, k in enumerate(dec_days)}, "marks": [],
         "status": "preliminary", "version": 2,
-        "confirm": {"version": 2, "published": "2026-11-20T05:00:00Z", "need": order, "confirmed": ["klepikov"], "disagreed": 0}}
+        "confirm": {"version": 2, "published": "2026-11-20T05:00:00Z", "digest": "f"*64, "need": order, "confirmed": ["klepikov"], "disagreed": 0}}
     DD["files"]["2026-12"] = DD["files"]["2026-11"]
     pre_html = html.replace(mm.group(2), json.dumps(DD, ensure_ascii=False).replace("</", "<\\/"))
 
     def pre_page(me, width=390):
-        ctx = b.new_context(viewport={"width": width, "height": 844}, timezone_id="Asia/Yekaterinburg", locale="ru-RU")
+        ctx = b.new_context(viewport={"width": width, "height": 844}, timezone_id="Asia/Yekaterinburg", locale="ru-RU", service_workers="block")
+        isolate(ctx)
+        ctx.on("dialog", lambda dialog: dialog.accept())
         ctx.route("**/index.html", lambda r: r.fulfill(body=pre_html, content_type="text/html; charset=utf-8"))
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -330,15 +359,18 @@ with sync_playwright() as p:
     check(pg.locator('.tab[data-tab="me"] .badge').count() == 1, "точка на вкладке «Мои»")
     pg.click("#ackOpen")
     card = text(pg.locator(".ack"))
-    check("Согласны 1 из 7" in card and pg.locator(".ack .mine span").count() >= 4, f"карточка: свои дежурства и «согласны 1 из 7» {card[:80]!r}")
+    check("Согласились 1 из 7" in card and pg.locator(".ack .mine span").count() >= 4, f"карточка: свои дежурства и «согласны 1 из 7» {card[:80]!r}")
     cfg = json.loads((ROOT / "data" / "config.json").read_text())["form"]
     posted = []
     pg.route(cfg["action"], lambda route: (posted.append(route.request.post_data or ""), route.fulfill(status=200, body="ok")))
     pg.click('.ack [data-act="ackno"]')
-    pg.click('.ack [data-act="acksend"]')
+    pg.click('.ack [data-act="acksend"][data-ok="0"]')
     check(not posted and pg.is_visible("[data-acknote]"), "без причины «Не согласен» не отправляется")
     pg.fill("[data-acknote]", "Не могу 24-го — конференция")
-    pg.click('.ack [data-act="acksend"]')
+    pg.click('.ack [data-act="acksend"][data-ok="0"]')
+    pg.wait_for_selector(".ack .pending.no")
+    check(pg.is_visible(".tab .badge"), "до квитанции ответ ожидает проверки")
+    pg.evaluate("""() => { const mk='2026-12'; D.months[mk].confirm.receiptIds=[localAck(mk).receiptId]; badge(); render(true); }""")
     pg.wait_for_selector(".ack .done.no")
     from urllib.parse import parse_qs
     val = (parse_qs(posted[-1]).get(cfg["entry"]) or [""])[0] if posted else ""
@@ -348,6 +380,8 @@ with sync_playwright() as p:
     shot = OUT / "08-ack.png"
     pg.click('.ack [data-act="ackchange"]')
     pg.click('.ack [data-act="acksend"][data-ok="1"]')
+    pg.wait_for_selector(".ack .pending:not(.no)")
+    pg.evaluate("""() => { const mk='2026-12'; D.months[mk].confirm.receiptIds=[localAck(mk).receiptId]; badge(); render(true); }""")
     pg.wait_for_selector(".ack .done:not(.no)")
     val = (parse_qs(posted[-1]).get(cfg["entry"]) or [""])[0]
     check('"ok":true' in val and "СОГЛАСЕН" in val, "«Изменить ответ» → «Согласен» отправлено")
@@ -360,9 +394,9 @@ with sync_playwright() as p:
     pg.click('.tab[data-tab="all"]')
     pg.locator('.mbar [data-act="next"]').click()
     st = text(pg.locator(".status").first)
-    check("предварительный · версия 2" in st and "согласны 1 из 7" in st, f"в «Графике» статус месяца: {st!r}")
+    check("Предварительный · версия 2" in st and "согласий 1 из 7" in st, f"в «Графике» статус месяца: {st!r}")
     pg.click('.tab[data-tab="files"]')
-    check(pg.locator(".file .pill.pre").count() == 1, "в «Excel» у декабря пометка «предварительный»")
+    check(pg.locator(".pending-file").count() == 1 and pg.locator('.file [data-mk="2026-12"]').count() == 0, "предварительный декабрь без файлов для печати")
     ctx.close()
     ctx, pg = pre_page("klepikov")
     check(not pg.is_visible("#ackSheet") and pg.locator('.tab[data-tab="me"] .badge').count() == 0, "у организатора (уже согласен) уведомления нет")
@@ -411,7 +445,7 @@ with sync_playwright() as p:
                     pg.locator('[data-act="cancelpick"]').click()
                 if tab == "me" and w in (320, 390):
                     pg.click("#helpBtn")
-                    r = pg.evaluate("() => { const p = document.querySelector('#help .panel'); return p.scrollWidth > p.clientWidth; }")
+                    r = pg.evaluate("() => { const p = document.querySelector('dialog[open]'); return p.scrollWidth > p.clientWidth; }")
                     check(not r, f"{w}px справка «?» помещается{(' ×' + scale) if scale else ''}")
                 ctx.close()
     b.close()

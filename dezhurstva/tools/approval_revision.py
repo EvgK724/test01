@@ -6,6 +6,18 @@ Mutable collection/publication state must not invalidate the content binding.
 import hashlib
 import json
 
+# December 2026 and earlier retain the original release semantics.
+OWNER_CYCLE = '2027-01'
+
+
+def needs_owner(month_key):
+    return month_key >= OWNER_CYCLE
+
+
+def pending_work(month_key, month):
+    return needs_owner(month_key) and month.get('status') == 'preliminary'
+
+
 EXCLUDED = {'status', 'final_at', 'finalization', 'confirm'}
 
 

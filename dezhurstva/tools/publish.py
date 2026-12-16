@@ -3,12 +3,12 @@
 
 Одобренный график становится ПРЕДВАРИТЕЛЬНЫМ: у всех врачей в приложении — уведомление «ознакомьтесь»,
 каждый отвечает «Согласен» или «Не согласен» с причиной (ответы — в Google Форму, их сводит confirm.py).
-Когда согласны все — график ОКОНЧАТЕЛЬНЫЙ (это делает confirm.py). Повторная публикация того же месяца после правок —
+С января 2027 г. после ответов всех врачей окончательный график утверждает ЕЮ в закрытом кабинете. Повторная публикация того же месяца после правок —
 новая версия: подтверждения обнуляются, врачи получают новое уведомление.
 
 Только после явного «утверждаю» организатора!
   python3 dezhurstva/tools/publish.py 2026-12 [dezhurstva/private/2026-12-draft.json]
-  python3 dezhurstva/tools/publish.py 2026-12 --final      без согласования (сразу окончательный)
+  --final доступен только для архивных месяцев до 2027 года.
 Если организатор прислал поправленный Excel: import_xlsx.py ФАЙЛ.xlsx, затем publish.py 2026-12 --again
 (новая версия того месяца, что уже в данных). Затем commit и push в main."""
 import datetime as dt, json, pathlib, sys
@@ -34,6 +34,9 @@ def main():
     cfg_path = ROOT / "data" / "config.json"
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     old = data["months"].get(mk, {})
+    supervised = approval_revision.needs_owner(mk)
+    if supervised and ("--final" in flags or old.get("status") == "final"):
+        sys.exit("Рабочий график утверждает ЕЮ после ответов врачей. Изменение утверждённой версии заблокировано.")
     if "--again" in flags:
         if not old:
             sys.exit(f"месяца {mk} ещё нет в data/schedule.json")
@@ -41,6 +44,9 @@ def main():
     else:
         src = pathlib.Path(args[1]) if len(args) > 1 else ROOT / "private" / f"{mk}-draft.json"
         month = json.loads(src.read_text())
+    if supervised and (month.get('month') != mk or not month.get('order') or
+                       set(month) - {'month','title','duty','order','shift','off','marks','status','version','confirm'}):
+        sys.exit("Недопустимый состав данных для публикации")
     unknown = {w for v in month["duty"].values() for w in v} - set(data["doctors"])
     if unknown:
         sys.exit(f"неизвестные врачи: {unknown} — добавьте их в data/schedule.json → doctors")
@@ -64,6 +70,9 @@ def main():
         month["version"] = ver
         month["confirm"] = {"version": ver, "published": now(), "need": list(month["order"]),
                             "confirmed": [org] if org in month["order"] else [], "disagreed": 0}
+        if supervised:
+            # Viewing or sharing a draft is never a response on behalf of its author.
+            month["confirm"].update(confirmed=[], agreedCount=0, receiptIds=[])
         month['confirm']['digest'] = approval_revision.revision(month, data)
     data["months"][mk] = month
     data["months"] = dict(sorted(data["months"].items()))

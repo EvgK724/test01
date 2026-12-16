@@ -1,16 +1,46 @@
-// Сначала сеть, без связи — последняя сохранённая версия. Календари .ics и файлы Excel не кэшируем.
-const CACHE = 'dezhurstva-v2';
-self.addEventListener('install', e => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'icon-180.png'])).catch(() => {}));
-});
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch', e => {
-  const r = e.request;
-  const url = new URL(r.url);
-  if (r.method !== 'GET' || url.origin !== location.origin || /\.(ics|xlsx)$/.test(url.pathname)) return;
-  e.respondWith(fetch(r).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
-    return res;
-  }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || (r.mode === 'navigate' ? caches.match('./') : undefined))));
+// Network first. Cache only the public schedule and the app's own static shell.
+// Never store requests for votes, notes, private links, printed sheets, or other apps.
+const SHELL = 'dezhurstva-v3';
+const here = new URL('./',self.location);
+const page = here.href;
+const icons = ['icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'];
+const assets = new Set(icons.map(p=>new URL(p,here).href));
+const validPage = async response =>
+  response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html') &&
+  (await response.clone().text()).includes('<script id="data" type="application/json">');
+
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const current = await caches.open(SHELL);
+  const response = await fetch(page,{cache:'no-store',credentials:'omit'});
+  if(!await validPage(response))throw Error('Application page unavailable');
+  await current.put(page,response);
+  await Promise.allSettled([...assets].map(url=>current.add(new Request(url,{cache:'reload',credentials:'omit'}))));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  await caches.delete('dezhurstva-v2');
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const req = event.request;
+  if(req.method!=='GET')return;
+  const u=new URL(req.url);
+  if(u.origin!==here.origin || !u.pathname.startsWith(here.pathname))return;
+  const path=u.pathname.slice(here.pathname.length);
+  const isPage=path===''||path==='index.html';
+  if(!isPage && !assets.has(u.href))return;
+  const key=isPage?page:u.href;
+  event.respondWith((async()=>{
+    try {
+      const response=await fetch(req);
+      if (response.ok && !response.redirected && (!isPage||await validPage(response))) {
+        try{await (await caches.open(SHELL)).put(key,response.clone());}catch{/* Storage is optional. */}
+      }
+      return response;
+    } catch (error) {
+      const stored=await caches.match(key,{cacheName:SHELL});
+      if(stored)return stored;
+      throw error;
+    }
+  })());
 });

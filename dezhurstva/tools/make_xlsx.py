@@ -101,9 +101,12 @@ def build(mk, data, full=False, phones=None, wishes=None, notes=()):
     ws = wb.active
     ws.title = title
     ws.sheet_view.showGridLines = False
+    ws.freeze_panes = "B5"
     # Шапка
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=lastc)
     ws["A1"] = f"ГРАФИК ДЕЖУРСТВ ПСО — {MON[m - 1]} {y}" + (" (ПРЕДВАРИТЕЛЬНЫЙ)" if M.get("status") == "preliminary" else "")
+    if full and M.get("status") == "draft":
+        ws["A1"].value += " (ЧЕРНОВИК)"
     ws["A1"].font, ws["A1"].alignment = font(16, True, INK), C
     ws.row_dimensions[1].height, ws.row_dimensions[2].height = 30, 7
     ws.row_dimensions[3].height, ws.row_dimensions[4].height = 20, 16
@@ -233,7 +236,7 @@ def sheet2(wb, ws1, title, mk, data, M, order, names, days, off, hol, short, cal
         r = 4 + j
         r1 = first + j
         base = ZEBRA if j % 2 else WHITE
-        s.row_dimensions[r].height = 42
+        s.row_dimensions[r].height = max(42, 16 * ((len(wishes.get(did, "")) + 31) // 32))
         vals = [names[did], wishes.get(did, ""), f"={q}!{L(lastc)}{r1}",
                 "=" + "+".join(f'COUNTIF({q}!{c}{r1},"+")' for c in off_cols) if off_cols else "=0",
                 f'=IF(C{r}=0,"—",REPLACE(' + "&".join(f'IF({q}!{L(d.day + 1)}{r1}="+",", "&TEXT(DAY({q}!{L(d.day + 1)}$3),"00"),"")' for d in days) + ',1,2,""))',

@@ -1,6 +1,7 @@
 """Fail-closed invariants after existing build. Does not publish."""
 import argparse,json,pathlib,subprocess
-from approval_revision import revision
+from approval_revision import revision, needs_owner
+from owner_final import verify_public_decision
 
 def check(before,after,paths):
  if before.keys()!=after.keys():raise ValueError('top-level schema changed')
@@ -21,7 +22,13 @@ def check(before,after,paths):
   if b.get('status') not in ('preliminary','final'):raise ValueError('bad status')
   if b.get('status')=='final':
    c=b['confirm'];f=b.get('finalization',{})
+   if needs_owner(mk):
+    verify_public_decision(b)
+    if c.get('agreedCount')!=len(c['need']) or c.get('receiptIds')!=[]:raise ValueError('incomplete finalization')
    if c['confirmed']!=c['need'] or c['disagreed']!=0 or f.get('digest')!=revision(b,after):raise ValueError('invalid finalization')
+  elif needs_owner(mk):
+   if b['confirm'].get('confirmed')!=[] or 'final_at' in b or 'finalization' in b:raise ValueError('premature final data')
+   if any(p in paths for p in [f'dezhurstva/files/{mk}{suffix}' for suffix in ('.xlsx','.pdf','-print.pdf')]):raise ValueError('premature files')
   changed.append(mk)
  allowed={'dezhurstva/data/schedule.json','dezhurstva/index.html','dezhurstva/files/hashes.json','dezhurstva/files/pdf.json'}
  allowed|={'dezhurstva/cal/'+w+'.ics' for w in [*before['doctors'],'all']}

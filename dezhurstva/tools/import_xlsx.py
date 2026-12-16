@@ -198,6 +198,7 @@ def main(paths):
     cfg = ROOT / "data" / "config.json"
     exclude = set(json.loads(cfg.read_text()).get("exclude", [])) if cfg.exists() else set()
     done = 0
+    private_edits = []
     for p in paths:
         wb = openpyxl.load_workbook(p)
         for ws in wb.worksheets:
@@ -214,9 +215,19 @@ def main(paths):
                 res["duty"] = {k: [n for n in v if n not in skipped] for k, v in res["duty"].items()}
                 res["marks"] = [m for m in res["marks"] if m["name"] not in skipped]
             key = f"{res['year']}-{res['month']:02d}"
+            registry = dict(data["doctors"])
+            if key >= "2027-01":
+                for name in res["doctors"]:
+                    if name not in by_name and (len(name.split()) != 1 or len(by_surname[name]) != 1):
+                        sys.exit("Неизвестный врач. Проверьте состав перед правкой.")
             order = [doc_id(n) for n in res["doctors"]]
             duty = {d: [doc_id(n) for n in names] for d, names in sorted(res["duty"].items())}
             marks = [{"who": doc_id(m.pop("name")), **m} for m in res["marks"]]
+            if key >= "2027-01":
+                if data["doctors"] != registry or any(len(x) != 1 for x in duty.values()):
+                    sys.exit("В исправленном месяце нужен один врач на каждую дату из действующего состава.")
+                private_edits.append({"month": key, "duty": duty})
+                continue
             old = data["months"].get(key, {})
             data["months"][key] = {"title": f"{MONTHS[res['month'] - 1]} {res['year']}", "order": order,
                                    "shift": res["shift"], "off": res["off"], "duty": duty, "marks": marks}
@@ -245,6 +256,17 @@ def main(paths):
                 print("  ! дни с несколькими дежурными:", ", ".join(many))
             for m in marks:
                 print(f"  отметка: {data['doctors'][m['who']]['name']} — {m['label']} {m['from']} … {m['to']}")
+    for item in private_edits:
+        folder = ROOT / "private"
+        folder.mkdir(mode=0o700, exist_ok=True)
+        suffix = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        target = folder / (item["month"] + "-edits-" + suffix + ".json")
+        with target.open("x", encoding="utf-8") as output:
+            target.chmod(0o600)
+            json.dump(item, output, ensure_ascii=False)
+        print("Правки подготовлены для проверки в кабинете ЕЮ. Публикация не менялась.", target)
+    if private_edits and not done:
+        return
     if not done:
         sys.exit("В файле не найдено строки с датами месяца — формат не похож на график дежурств.")
     data["months"] = dict(sorted(data["months"].items()))

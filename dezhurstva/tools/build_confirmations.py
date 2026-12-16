@@ -1,6 +1,6 @@
 """Run existing builder without generating missing PDFs for unrelated months."""
 import argparse,json,pathlib,subprocess,hashlib
-from approval_revision import revision
+from approval_revision import revision, pending_work
 import build,make_pdf
 
 def main():
@@ -15,6 +15,10 @@ def main():
  pdf=json.loads(pathlib.Path('dezhurstva/files/pdf.json').read_text())
  for mk in changed:
   m=json.loads(json.dumps(new['months'][mk]))
+  if pending_work(mk, m):
+   if mk in pdf or any(pathlib.Path('dezhurstva/files/'+mk+ext).exists() for ext in ('.pdf','-print.pdf','.xlsx')):
+    raise ValueError('PRELIMINARY_HAS_WORKING_FILES')
+   continue
   if m.get('confirm'):m['confirm']['digest']=revision(m,new)
   expected=hashlib.sha1(json.dumps(['pdf',build.PDF_FORMAT,m,{i:new['doctors'][i]['name'] for i in m['order']}],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12]
   if pdf.get(mk,{}).get('v')!=expected:raise ValueError('PDF metadata not current: '+mk)

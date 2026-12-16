@@ -8,11 +8,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import make_xlsx, ru_calendar, approval_revision
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# Цвета врачей — только синие и голубые оттенки
-COLORS = ["#3BE8FF", "#4D9BFF", "#8FD3FF", "#62B6FF", "#8A9BFF", "#5CC8FF", "#B8E6FF", "#5B7DFF", "#6FF0FF", "#A0B4FF"]
+# Цвета врачей по порядку справочника. Подписи дублируют цвет.
+COLORS = ["#82DFCA", "#AFC8FF", "#FCC68B", "#F1B5DF", "#D0B8FF", "#AEE289", "#88DFF5", "#FFABAF", "#FFE2AB", "#ACCDF1"]
 # Версия оформления Excel: поменяли make_xlsx.py — увеличьте, чтобы файлы пересобрались
 XLSX_FORMAT = 5
-# То же для PDF: поменяли лист печати в template.html (.pv в стилях, printSheet) или make_pdf.py — увеличьте PDF_FORMAT
+# То же для PDF: поменяли лист печати в make_pdf.py — увеличьте PDF_FORMAT
 PDF_FORMAT = 6
 # Напоминания: накануне в 19:00 и за час до начала
 EVE_HOUR = 19
@@ -39,7 +39,7 @@ def fold(line):
 
 
 def esc(s):
-    return s.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\n", "\\n")
+    return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
 def hm(s):
@@ -55,6 +55,9 @@ def dur_text(mins):
 def shifts(data):
     """Все смены: (дата, врач, начало, конец, выходной ли, предварительный ли график)."""
     for mk, m in data["months"].items():
+        # A published invitation must never schedule a clinical shift.
+        if approval_revision.pending_work(mk, m):
+            continue
         pre = m.get("status") == "preliminary"
         off = set(m["off"])
         for day, who in m["duty"].items():
@@ -93,7 +96,7 @@ def ack_events(data, who, tz, stamp):
 
 
 def ics(data, name, items, alarms, color, who=None):
-    stamp = data["updated"].replace("-", "").replace(":", "")
+    stamp = data["updated"].split(".")[0].rstrip("Z").replace("-", "").replace(":", "") + "Z"
     tz = data["tz"]
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//evgk724//dezhurstva//RU", "CALSCALE:GREGORIAN",
              "METHOD:PUBLISH", f"X-WR-CALNAME:{esc(name)}", f"X-WR-TIMEZONE:{tz}", f"X-APPLE-CALENDAR-COLOR:{color}",
@@ -143,19 +146,24 @@ def main(artifact_months=None):
     all_items = list(shifts(data))
     cal = ROOT / "cal"
     cal.mkdir(exist_ok=True)
-    for i, did in enumerate(ids):
-        mine = [x for x in all_items if x[1] == did]
-        (cal / f"{did}.ics").write_bytes(ics(data, f"Дежурства ПСО — {data['doctors'][did]['name']}", mine, True,
-                                             COLORS[i % len(COLORS)], did).encode())
-    for old in cal.glob("*.ics"):
-        if old.stem != "all" and old.stem not in ids:
-            old.unlink()
-    (cal / "all.ics").write_bytes(ics(data, "Дежурства ПСО — все", all_items, False, COLORS[0]).encode())
-    # Excel для вкладки «Excel»: пересобираем только изменившиеся месяцы
+    if artifact_months != set():
+        for i, did in enumerate(ids):
+            mine = [x for x in all_items if x[1] == did]
+            (cal / f"{did}.ics").write_bytes(ics(data, f"Дежурства ПСО — {data['doctors'][did]['name']}", mine, True,
+                                                 COLORS[i % len(COLORS)], did).encode())
+        for old in cal.glob("*.ics"):
+            if old.stem != "all" and old.stem not in ids:
+                old.unlink()
+        (cal / "all.ics").write_bytes(ics(data, "Дежурства ПСО — все", all_items, False, COLORS[0]).encode())
+    # Excel для вкладки «Файлы»: пересобираем только изменившиеся месяцы
     hp = ROOT / "files" / "hashes.json"
     hashes = json.loads(hp.read_text()) if hp.exists() else {}
     files = {}
     for mk, m in data["months"].items():
+        if approval_revision.pending_work(mk, m):
+            if mk in hashes or (ROOT / "files" / f"{mk}.xlsx").exists():
+                raise ValueError("WORKBOOK_ALREADY_RELEASED")
+            continue
         h = hashlib.sha1(json.dumps([XLSX_FORMAT, m, {i: data["doctors"][i]["name"] for i in m["order"]}], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
         path = ROOT / "files" / f"{mk}.xlsx"
         if artifact_months is not None and mk not in artifact_months:
@@ -183,21 +191,28 @@ def main(artifact_months=None):
     cfg_path = ROOT / "data" / "config.json"
     config = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     tpl = (ROOT / "tools" / "template.html").read_text()
+    tpl = tpl.replace("/*__INTERFACE__*/", (ROOT / "tools" / "interface.css").read_text())
 
     def page(pdf):
         payload = json.dumps({**data, "colors": COLORS, "cal": cal, "files": files, "pdf": pdf,
                               "config": {"form": config.get("form", {}), "deadline": config.get("deadline", 15),
-                                         "weekHours": config.get("week_hours", 39)}},
+                                         "weekHours": config.get("week_hours", 39),
+                                         "organizer": config.get("organizer"),
+                                         "ownerCycle": approval_revision.OWNER_CYCLE}},
                              ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
         (ROOT / "index.html").write_text(tpl.replace("__DATA__", payload))
 
-    # PDF для печати: лист рисует printSheet() из самой страницы, поэтому — после её записи. files/pdf.json — версия
+    # PDF для печати: лист строит make_pdf.py по утверждённому месяцу. files/pdf.json — версия
     # и места под телефоны {месяц: {v, slots: {id: [x, y, ширина]}}} (без номеров — их вписывает телефон организатора)
     pp = ROOT / "files" / "pdf.json"
     pdf = json.loads(pp.read_text()) if pp.exists() else {}
     pdf = {mk: v for mk, v in pdf.items() if mk in data["months"]}
     need = {}
     for mk, m in data["months"].items():
+        if approval_revision.pending_work(mk, m):
+            if mk in pdf or any((ROOT / "files" / f"{mk}{suffix}.pdf").exists() for suffix in ("", "-print")):
+                raise ValueError("PRINT_ALREADY_RELEASED")
+            continue
         if artifact_months is not None and mk not in artifact_months:
             if mk not in pdf or not all((ROOT / "files" / f"{mk}{suffix}.pdf").is_file() for suffix in ("", "-print")):
                 raise ValueError("HISTORICAL_PDF_MISSING: " + mk)

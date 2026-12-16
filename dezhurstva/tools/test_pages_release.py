@@ -64,4 +64,16 @@ class Pages(unittest.TestCase):
   with patch.object(p,'request',side_effect=self.api),patch('sys.argv',['x','--commit',self.sha,'--wait','0']),self.assertRaises((ValueError,TimeoutError)):p.main()
  def test_recovered_no_extra_build(self):
   with patch.object(p,'request',side_effect=AssertionError('No API needed')),patch.object(p.urllib.request,'urlopen',side_effect=self.live),patch('sys.argv',['x','--commit',self.sha,'--if-needed']):p.main()
+ def test_preliminary_has_no_print_release(self):
+  path=pathlib.Path('dezhurstva/data/schedule.json')
+  data=json.loads(path.read_text())
+  data['months']['2027-01']={'status':'preliminary','confirm':{'version':1}}
+  path.write_text(json.dumps(data))
+  with patch.object(p,'request',side_effect=AssertionError('no API')),patch.object(p.urllib.request,'urlopen',side_effect=self.live),patch('sys.argv',['x','--commit',self.sha,'--if-needed']):p.main()
+  self.assertFalse(any('2027-01' in f for f in p.release_files()))
+  pathlib.Path('dezhurstva/files/2027-01.xlsx').write_bytes(b'premature')
+  with self.assertRaisesRegex(ValueError,'before owner approval'):p.release_files()
+  data['months']['2027-01']['status']='final'
+  path.write_text(json.dumps(data))
+  self.assertIn('dezhurstva/files/2027-01.xlsx',p.release_files())
 if __name__=='__main__':unittest.main()

@@ -83,6 +83,7 @@ def deliver(repo,trusted_transport,clock,pages_verify,*,renderer=None,push=None,
  if type(files)is not dict or SCHEDULE not in files or 'dezhurstva/index.html' not in files or RECEIPTS in files:raise ValueError('RENDERER_FILES')
  permitted={SCHEDULE,'dezhurstva/index.html','dezhurstva/files/hashes.json','dezhurstva/files/pdf.json'}|{f'dezhurstva/cal/{x}.ics' for x in list(data['doctors'])+['all']}|{f'dezhurstva/files/{mk}{x}' for x in ('.xlsx','.pdf','-print.pdf')}
  if not set(files)<=permitted or any(type(v)is not bytes for v in files.values()):raise ValueError('RENDERER_ALLOWLIST')
+ if any(f'dezhurstva/files/{mk}{ext}' in files for ext in ('.xlsx','.pdf','-print.pdf')):raise ValueError('PREMATURE_WORKING_FILES')
  generated=json.loads(files[SCHEDULE]);m=generated['months'][mk]
  if m.get('status')!='preliminary' or m.get('version')!=p['version'] or any(m.get(k)!=p['draft'][k] for k in ('order','shift','off','duty','marks')):raise ValueError('RENDERER_BINDING')
  if {k:v for k,v in generated['months'].items() if k!=mk}!={k:v for k,v in data['months'].items() if k!=mk}:raise ValueError('OTHER_MONTH_CHANGED')

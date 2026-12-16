@@ -29,16 +29,20 @@ jobs:
         run: python -m pip install -r dezhurstva/tools/pdf-requirements.txt
       - name: Check implementation contracts
         run: |
+          python -m unittest discover -s dezhurstva/tools -p test_owner_final.py
           python -m unittest discover -s dezhurstva/tools -p test_auto_confirm.py
           python -m unittest discover -s dezhurstva/tools -p test_publication_guard.py
           python -m unittest discover -s dezhurstva/tools -p test_pages_release.py
           python -m unittest discover -s dezhurstva/tools -p test_digest_parity.py
           python -m unittest discover -s dezhurstva/tools -p test_approval_revision.py
           node dezhurstva/tools/test_aggregator.cjs
-          node --test dezhurstva/tools/test_ack_transport.mjs
+          node --test dezhurstva/tools/test_ack_transport.mjs dezhurstva/tools/test_month_cycle.cjs
           python dezhurstva/tools/test_flow.py
       - name: Check actual current-version declarations
         env:
+          DUTY_OWNER_RUNNER_ENABLED: ${{ vars.DUTY_OWNER_RUNNER_ENABLED }}
+          DUTY_OWNER_SOURCE_SHA: ${{ vars.DUTY_OWNER_SOURCE_SHA }}
+          DUTY_OWNER_READER_URL: ${{ secrets.DUTY_OWNER_READER_URL }}
           ENDPOINT: https://script.google.com/macros/s/AKfycbyPVbO5m9z6-xk0pMVXdk0rQ7pbocB2CAuB-GEmJNu_r4wDPvXXuLFDrHZj1E92iNw1/exec
         run: |
           set -euo pipefail
