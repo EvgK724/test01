@@ -9,7 +9,10 @@ import make_xlsx, ru_calendar, approval_revision
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Цвета врачей по порядку справочника. Подписи дублируют цвет.
-COLORS = ["#82DFCA", "#AFC8FF", "#FCC68B", "#F1B5DF", "#D0B8FF", "#AEE289", "#88DFF5", "#FFABAF", "#FFE2AB", "#ACCDF1"]
+# Keep the colours of existing external calendar subscriptions stable.
+CALENDAR_COLORS = ["#82DFCA", "#AFC8FF", "#FCC68B", "#F1B5DF", "#D0B8FF", "#AEE289", "#88DFF5", "#FFABAF", "#FFE2AB", "#ACCDF1"]
+# Both the shared calendar and the paired office use this on-screen palette.
+COLORS = ["#88E6D2", "#B9D0FF", "#FFC28C", "#FFADAA", "#76D6FF", "#BFE498", "#FFE39F", "#E4F1F9", "#AAD4C5", "#DFD1BA"]
 # Версия оформления Excel: поменяли make_xlsx.py — увеличьте, чтобы файлы пересобрались
 XLSX_FORMAT = 5
 # То же для PDF: поменяли лист печати в make_pdf.py — увеличьте PDF_FORMAT
@@ -150,11 +153,11 @@ def main(artifact_months=None):
         for i, did in enumerate(ids):
             mine = [x for x in all_items if x[1] == did]
             (cal / f"{did}.ics").write_bytes(ics(data, f"Дежурства ПСО — {data['doctors'][did]['name']}", mine, True,
-                                                 COLORS[i % len(COLORS)], did).encode())
+                                                 CALENDAR_COLORS[i % len(CALENDAR_COLORS)], did).encode())
         for old in cal.glob("*.ics"):
             if old.stem != "all" and old.stem not in ids:
                 old.unlink()
-        (cal / "all.ics").write_bytes(ics(data, "Дежурства ПСО — все", all_items, False, COLORS[0]).encode())
+        (cal / "all.ics").write_bytes(ics(data, "Дежурства ПСО — все", all_items, False, CALENDAR_COLORS[0]).encode())
     # Excel для вкладки «Файлы»: пересобираем только изменившиеся месяцы
     hp = ROOT / "files" / "hashes.json"
     hashes = json.loads(hp.read_text()) if hp.exists() else {}

@@ -15,7 +15,6 @@ function warningText(w){const d=w.detail;switch(w.code){case 'total':return 'Ч�
 function shortDates(a){return (a||[]).map(x=>Number(x.slice(-2))).join(', ')||'—';}
 const app=$('office'),main=$('contents'),flash=$('flash'),issue=$('issue');
 let db,index=0,day=0,edit=null,checked=null,waiting=false;
-const tags=['#82dfca','#afc8ff','#fcc68b','#f1b5df','#d0b8ff','#aee289','#88dff5','#ffabaf'];
 const wd=['пн','вт','ср','чт','пт','сб','вс'];
 const label=m=>new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',timeZone:'UTC'}).format(new Date(m+'-01T12:00:00Z')).replace(/ г\.?$/,'').replace(/^./,c=>c.toUpperCase());
 const n=id=>nameOf(id),when=t=>new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Yekaterinburg'}).format(new Date(t));
@@ -38,7 +37,7 @@ const missingRequests=()=>[...db.missing,...(db.reserveMissing||[]).filter(id=>h
 const vacationDecisions=()=>[...db.vacation,...(db.reserveVacation||[]).filter(x=>hasAssignment(x.who))];
 const date=i=>db.month+'-'+String(i+1).padStart(2,'0');
 const who=i=>db.roster[vk()[i]];
-const tone=(el,id)=>el.style.setProperty('--tone',tags[db.roster.indexOf(id)%tags.length]);
+const tone=(el,id)=>el.style.setProperty('--tone',color(id));
 function tag(el,id){const o=add(el,'span','','nTag');tone(add(o,'span','','dot'),id);add(o,'span',n(id));return o}
 function errorText(e){
  const msg=String(e?.message||e),pairs={...errors,

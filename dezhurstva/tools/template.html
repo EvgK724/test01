@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="text-scale" content="scale">
-<meta name="theme-color" content="#08121F">
+<meta name="theme-color" content="#0E131B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,8 +25,12 @@
 <div id="appFrame">
 <main id="main"><header class="top"><div class="wrap">
   <h1><svg class="brand" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <rect x="2" y="4" width="32" height="30" rx="9" fill="#72EBCF"/>
-    <path d="M11 2.5V8M25 2.5V8M4 13H32M13 23H23M18 18V28" stroke="#0b2931" stroke-width="3.2" stroke-linecap="round"/>
+    <defs><linearGradient id="copperLogo" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#ffe3ba"/><stop offset=".47" stop-color="#ffb575"/><stop offset="1" stop-color="#ea8a54"/>
+    </linearGradient></defs>
+    <rect x="2" y="4" width="32" height="30" rx="9" fill="url(#copperLogo)"/>
+    <path d="M3 13Q3 5 11 5H25Q32 5 33 12" stroke="#fff1ce" stroke-opacity=".66" stroke-linecap="round"/>
+    <path d="M11 2.5V8M25 2.5V8M4 13H32M13 23H23M18 18V28" stroke="#2b1f1b" stroke-width="3.2" stroke-linecap="round"/>
   </svg>Дежурства <b>ПСО</b></h1>
   <button class="icon-btn" id="helpBtn" type="button" aria-label="Справка по разделу" aria-haspopup="dialog" aria-controls="wishInfo"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 1.7m0 3h.01"/></svg></button>
 </div></header>
@@ -412,8 +416,12 @@ function moveLens() {
   const i = [...navTabs.querySelectorAll('.tab')].findIndex(b => b.getAttribute('aria-current') === 'page');
   if (i < 0 || i === lensAt) return;
   navTabs.style.setProperty('--tab-index', i);
-  if (lensAt >= 0 && lens.animate && !userReducedMotion())
-    lens.animate([{scale:'1 1'},{scale:'1.06 .96',offset:.35},{scale:'.98 1.02',offset:.72},{scale:'1 1'}], {duration:274,easing:'ease-out'});
+  if (lensAt >= 0 && lens.animate && !userReducedMotion()) {
+    // A short stretch follows the tap. The glass never moves the hit targets.
+    lens.getAnimations?.().filter(a=>a.id==='tab-shape').forEach(a=>a.cancel());
+    lens.animate([{scale:'1 1'},{scale:'1.13 .93',offset:.32},
+      {scale:'.967 1.04',offset:.76},{scale:'1 1'}],{id:'tab-shape',duration:345,easing:'ease-out'});
+  }
   lensAt = i;
 }
 
@@ -2392,7 +2400,7 @@ phoneAlerts.start();
     if (box) box.remove();
     box = document.createElement('div');
     box.setAttribute('role', 'status');
-    box.style.cssText = 'position:fixed;z-index:60;left:12px;right:12px;top:calc(env(safe-area-inset-top, 0px) + 72px);max-width:520px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:14px;background:#0A1A2E;border:1px solid #3BE8FF;color:#DFFBFF;box-shadow:0 0 22px -6px #3BE8FF;font-weight:600';
+    box.style.cssText = 'position:fixed;z-index:60;left:12px;right:12px;top:calc(env(safe-area-inset-top, 0px) + 72px);max-width:520px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:14px;background:#0A1A2E;border:1px solid #ffb77e;color:#DFFBFF;box-shadow:0 0 22px -6px #ffb77e;font-weight:600';
     const label = document.createElement('span');
     label.style.flex = '1';
     label.textContent = text;
@@ -2405,7 +2413,7 @@ phoneAlerts.start();
       box.append(b);
     };
     if (onUpdate) {
-      btn('Обновить', onUpdate, 'background:#3BE8FF;color:#08121F');
+      btn('Обновить', onUpdate, 'background:#ffb77e;color:#0E131B');
       btn('✕', () => box.remove(), 'background:none;color:inherit');
       box.querySelector('button').setAttribute('aria-label', 'Обновить приложение');
       box.lastChild.setAttribute('aria-label', 'Скрыть');
