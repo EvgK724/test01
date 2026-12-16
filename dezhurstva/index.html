@@ -93,17 +93,22 @@ main{
 #wishNotice{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
 #wishNoticeLabel{flex:1 1 13em}
 #wishNoticeDismiss{min-width:44px;font-size:1.3rem}
-/* Навигация. Размер выделения рассчитывается по сетке с равными колонками. */
-.tabs-wrap{position:fixed;bottom:0;left:0;right:0;z-index:9;padding:7px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(transparent,#08121fd9 52%,#08121f);pointer-events:none}
+/* Панель доходит до края экрана. Учитываем зону жестов один раз внутри панели. */
+.tabs-wrap{position:fixed;bottom:0;left:0;right:0;z-index:9;padding:0 max(0px,env(safe-area-inset-right,0px)) 0 max(0px,env(safe-area-inset-left,0px));pointer-events:none}
 nav.tabs{
   display:grid;grid-template-columns:19fr 24fr 33fr 24fr;position:relative;pointer-events:auto;
-  margin:auto;max-width:580px;padding:5px;border:1px solid #365269;border-radius:24px;background:#101f30ef;
-  box-shadow:0 10px 32px #020c1daa;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  margin:auto;max-width:580px;padding:5px 5px max(4px,calc(env(safe-area-inset-bottom,0px) - 13px));
+  border:1px solid #365269;border-bottom:0;border-radius:21px 21px 0 0;background:#101f30f7;
+  box-shadow:0 -5px 24px #020c1d50;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
 }
-.tab{position:relative;z-index:1;min-height:57px;color:var(--text-2);font-size:min(.835rem,4.03vw);font-weight:590;letter-spacing:-.015em;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;padding:4px 0;border-radius:19px;white-space:nowrap}
-.tab svg{width:1.4rem;height:1.4rem}
+.tab{position:relative;z-index:1;min-width:0;min-height:52px;font-family:inherit;line-height:1.19;border:0;cursor:pointer;background:transparent;color:var(--text-2);font-size:min(.835rem,4.03vw);font-weight:590;letter-spacing:-.015em;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:4px 0;border-radius:16px;white-space:nowrap}
+.tab svg{width:1.36rem;height:1.36rem}
 .tab[aria-current=page]{color:#99ffe6;font-weight:670}
-.lens{position:absolute;pointer-events:none;inset:5px auto 5px 5px;width:var(--active-width,20%);border-radius:18px;background:#1b454b;transform:translateX(var(--active-left,0px));transition:transform .29s var(--ease),width .29s var(--ease)}
+nav.tabs.with-office{grid-template-columns:16fr 21fr 15fr 29fr 19fr}
+.with-office .tab{font-size:min(.835rem,3.97vw)}
+.tab:focus-visible{outline:3px solid #a9d0ff;outline-offset:-2px}
+.lens{position:absolute;pointer-events:none;inset:5px auto max(4px,calc(env(safe-area-inset-bottom,0px) - 13px)) 5px;width:var(--active-width,20%);border-radius:16px;background:#1b454b;transform:translateX(var(--active-left,0px));transition:transform .29s var(--ease),width .29s var(--ease)}
+@media(min-width:781px){nav.tabs{max-width:610px}.tab{min-height:56px}}
 .badge{position:absolute;top:5px;left:calc(50% + 7px);width:12px;height:12px;border-radius:50%;background:var(--warn);border:2px solid #122335}
 /* Мои дежурства */
 .who-row{padding-inline:3px;gap:10px;flex-wrap:wrap;container-type:inline-size}
@@ -468,7 +473,7 @@ details[open]{padding-bottom:16px}
 <dialog id="officeDialog" class="info-dialog" aria-labelledby="officeTitle">
   <header><h2 id="officeTitle">Кабинет ЕЮ</h2><form method="dialog"><button class="icon-btn" aria-label="Закрыть">×</button></form></header>
   <div class="info-body">
-    <p>Вставьте персональную ссылку из файла «Кабинет ЕЮ». Она сохранится на этом устройстве. Доступ проверяет Google при каждом входе.</p>
+    <p>Добавьте вкладку «ЕЮ» на этом устройстве. Вход через Google.</p>
     <label class="field"><span class="lbl">Ссылка на кабинет</span>
     <input type="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="pairLink" placeholder="https://script.google.com/…" autofocus></label>
     <p role="alert" id="pairError"></p>
@@ -498,10 +503,10 @@ details[open]{padding-bottom:16px}
     <section data-info="wish">
       <h3>Как читается сводка</h3><p>В списке без отметок «Хочу» показаны даты, на которые в полученных заявках нет подходящего пожелания. В списке пересечений на дату претендуют два врача или больше. Совпадения разрешены. Назначения появятся в графике.</p>
       <p>Уведомления можно включить отдельно для каждого месяца на этом устройстве. Когда списки дат изменятся, на других вкладках приложения появится ссылка на сводку. Подписка завершается вместе с приёмом пожеланий.</p>
-      <p>При неполных данных некоторые пожелания могли не попасть в подсчёт. Открытый экран запрашивает обновление примерно раз в минуту. Время снимка указано по Екатеринбургу.</p>
+      <p>При неполных данных некоторые пожелания могли не попасть в подсчёт. Открытый экран запрашивает обновление примерно раз в минуту.</p>
     </section>
     <section data-info="wish">
-      <h3>Срок приёма</h3><p>Пожелания на следующий месяц принимаются по 15-е включительно по Екатеринбургу. С 16-го ЕЮ проверяет черновик, а форма открывается на следующий период.</p><h3>Как изменить пожелания</h3><p>Пока приём открыт, можно отправить полный набор заново. Он заменит предыдущую заявку за месяц. Выбор хранится на этом устройстве. На другом устройстве заново укажите все пожелания. Сводка не подтверждает доставку отдельной заявки.</p>
+      <h3>Срок приёма</h3><p>До 15-го включительно. С 16-го ЕЮ проверяет график, а форма открывается на следующий месяц.</p><h3>Как изменить пожелания</h3><p>Пока приём открыт, можно отправить полный набор заново. Он заменит предыдущую заявку за месяц. Выбор хранится на этом устройстве. На другом устройстве заново укажите все пожелания. Сводка не подтверждает доставку отдельной заявки.</p>
       <p>Для диапазона включите «Интервалом» и отметьте его начало и конец. Нажмите затемнённую дату, чтобы узнать причину. Через «Стереть» снимите прежнюю отметку или отмените правило для дня недели.</p>
       <p>Если отпуска нет, оставьте его пустым. Для месяца без дежурств выберите «Всего дежурств» → «Ровно» → 0. Чтобы исключить суточные смены, укажите «Из них суток» → «Ровно» → 0.</p>
     </section>
@@ -846,21 +851,42 @@ async function pinnedOffice(value) {
   const url = 'https://script.google.com/macros/s/' + id + '/exec';
   return (await sha256Hex(url)) === OFFICE_PIN ? url : '';
 }
+// Навигация между закрытой вкладкой и общими разделами. Никакие данные
+// графика, действия ЕЮ, адрес кабинета или ответы из сообщений не принимаются.
+let shellOrigin='';
+const inOwnerShell=window.parent!==window&&new URLSearchParams(location.search).get('layout')==='tabs';
+function syncOfficeTab(){
+  const old=navTabs.querySelector('[data-tab=office]');
+  const show=!inOwnerShell&&!!privateOffice&&state.me===C.organizer&&!state.picking;
+  navTabs.classList.toggle('with-office',show);
+  if(!show){old?.remove();return}
+  if(old)return;
+  const a=document.createElement('a');
+  a.className='tab office';a.dataset.tab='office';a.rel='noreferrer';a.referrerPolicy='no-referrer';
+  a.setAttribute('aria-label','Кабинет ЕЮ');a.href=privateOffice;
+  a.innerHTML=symbol('lock')+'ЕЮ';
+  navTabs.querySelector('[data-tab=wish]').before(a);
+}
+function syncShell(){
+  if(shellOrigin)window.parent.postMessage({kind:'pso-tab-active',tab:state.tab},shellOrigin);
+}
+if(inOwnerShell)window.addEventListener('message',e=>{
+  if(e.source!==window.parent||!/^https:\/\/(?:[a-z0-9-]+-)?script\.googleusercontent\.com$/.test(e.origin))return;
+  if(e.data?.kind!=='pso-tab-open'||!['me','all','wish','files'].includes(e.data?.tab))return;
+  const init=!shellOrigin;
+  shellOrigin=e.origin;
+  tabsWrap.hidden=true;setTabsH();
+  if(init&&!state.me&&C.organizer)state.me=C.organizer;
+  if(init||state.tab!==e.data.tab){
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    state.tab=e.data.tab;state.picking=false;
+    render();badge();
+  }else syncShell();
+});
+
 function officeCard() {
-  if (!C.organizer || state.me !== C.organizer || state.picking) return '';
-  const upcoming = shiftMonth(mkOf(siteNow()), 1);
-  const mk = PRE[0] || upcoming;
-  const month = D.months[mk];
-  const text = month?.status === 'preliminary' ?
-    (awaitingOwner(month.confirm) ? 'Все согласны · утвердите график' : 'Ответы врачей · ' + agreedCount(month.confirm) + ' из ' + month.confirm.need.length) :
-    workMonth(mk) ? 'Рабочий график опубликован' :
-    wall(clockNow()).getUTCDate() > DL ? 'Проверить черновик · ' + monthTitle(mk).toLowerCase() :
-    'Авторасчёт 16-го · ' + monthTitle(mk).toLowerCase();
-  const label = privateOffice ? 'Открыть кабинет ЕЮ' : 'Подключить кабинет ЕЮ';
-  const inside = `<span class="entry-icon">${symbol('lock')}</span><span class="entry-label"><b>${label}</b><small>${esc(text)}</small></span>${symbol('right')}`;
-  return privateOffice ?
-    `<a class="entry office" href="${esc(privateOffice)}" target="_blank" rel="noopener noreferrer">${inside}</a>` :
-    `<button class="entry office" type="button" data-act="office-pair">${inside}</button>`;
+  if (inOwnerShell || privateOffice || !C.organizer || state.me!==C.organizer || state.picking) return '';
+  return `<button class="entry office" type="button" data-act="office-pair"><span class="entry-icon">${symbol('lock')}</span><span class="entry-label"><b>Подключить кабинет ЕЮ</b></span>${symbol('right')}</button>`;
 }
 async function connectOffice(value, init) {
   const dest = await pinnedOffice(value.trim()).catch(()=>'');
@@ -877,8 +903,8 @@ async function connectOffice(value, init) {
     render(); badge();
     toast(store.get(OFFICE_KEY) === dest ? 'Кабинет ЕЮ подключён на этом устройстве' : 'Кабинет подключён только на время сеанса');
   } else if (state.me === C.organizer) {
-    const el = document.getElementById('officeEntry');
-    if (el) el.innerHTML = officeCard();
+    document.getElementById('officeEntry')?.remove();
+    syncOfficeTab();moveLens();
   }
   return true;
 }
@@ -893,6 +919,7 @@ function setupOffice() {
     if (!window.confirm('Убрать ссылку на кабинет с этого устройства? Ваши графики останутся в Google.')) return;
     store.del(OFFICE_KEY);privateOffice='';wishInfo.close();render(true);
   };
+  if(inOwnerShell)return;
   const stored=activation || store.get(OFFICE_KEY);
   if (stored) void connectOffice(stored,true);
 }
@@ -1037,7 +1064,7 @@ function ackCards() {
       <button type="button" class="link" data-act="ackview" data-mk="${mk}">Весь график</button>
       ${tail}
       <button type="button" class="link secondary" data-act="checkvotes" data-mk="${mk}">Проверить ответы</button>
-      <small class="lead">Ответ относится только к этой версии. После правок потребуется согласиться заново.</small></section>`;
+      <small class="lead">Ответ относится только к этой версии. После правок ответьте заново.</small></section>`;
   }).join('');
 }
 function finalAckNotices() {
@@ -1120,7 +1147,6 @@ function picker(title = 'Выберите свою фамилию') {
   if (D.months[mk]) for (const who of Object.values(D.months[mk].duty)) for (const id of who) cnt[id] = (cnt[id] || 0) + 1;
   const order = D.months[mk] ? [...D.months[mk].order, ...IDS.filter(id => !D.months[mk].order.includes(id))] : IDS;
   return `<section class="card picker"><h2>${esc(title)}</h2>
-    <p class="lead small">Выбор сохранится на этом устройстве.</p>
     <div class="names">${order.map(id => `<button type="button" class="name" data-act="me" data-id="${id}" style="--c:${color(id)}">
       <span class="avatar" aria-hidden="true">${esc(CODE[id])}</span><b>${esc(nameOf(id))}</b><small>${D.months[mk] ? (cnt[id] || 0) + ' ' + plural(cnt[id] || 0, 'дежурство', 'дежурства', 'дежурств') + ' в ' + PREP[+mk.slice(5) - 1] : ''}</small></button>`).join('')}</div>
     ${state.me ? '<button type="button" class="link" data-act="cancelpick">Отмена</button>' : ''}</section>`;
@@ -1167,7 +1193,7 @@ function renderMe() {
     <div><strong>${dur(mins)}</strong><small>всего</small></div>
   </div>`:'<p class="lead">В этом месяце дежурств нет.</p>';
   const identity=`<div class="who-row" style="--c:${c}"><span class="avatar" aria-hidden="true">${esc(CODE[id])}</span><h2>${esc(nameOf(id))}</h2><button type="button" class="link" data-act="change">Сменить</button></div>`;
-  const office=state.me===C.organizer?`<div id="officeEntry">${officeCard()}</div>`:'';
+  const office=!inOwnerShell&&!privateOffice&&state.me===C.organizer?`<div id="officeEntry">${officeCard()}</div>`:'';
   return `${identity}
     <div class="home-grid">
       <div class="stack home-next">
@@ -1178,7 +1204,7 @@ function renderMe() {
         ${list?`<ul class="shift-list" aria-label="Ваши смены">${list}</ul>`:''}
       </section>
       <section class="card reminders"><h3>${symbol('calendar')}Напоминания</h3>
-        <p class="lead small">Накануне в 19:00 и за час до смены. Только по утверждённому графику.</p>
+        <p class="lead small">Накануне в 19:00 и за час до смены.</p>
         <a class="btn primary" href="${esc(webcal(id))}">Добавить в Календарь</a>
         <div class="row2"><a class="btn" href="${esc(google(id))}" target="_blank" rel="noopener">Google Календарь</a><button type="button" class="btn" data-act="copy">Скопировать ссылку</button></div>
       </section>
@@ -1218,17 +1244,17 @@ function renderAll() {
     ${order.includes(state.me)?`<button type="button" class="chip" data-act="focus" data-id="${focus===state.me?'':esc(state.me)}" aria-pressed="${focus===state.me}">Мои</button>`:''}
     ${isWorking(today)?`<button type="button" class="chip" data-act="jump" data-k="${today.key}">Сегодня</button>`:''}</div>`;
   const legend = `<div class="code-legend">${order.filter(id=>CODE[id].length>2).map(id=>`<span><b style="--c:${color(id)}" data-code="${esc(id)}">${esc(CODE[id])}</b> ${esc(nameOf(id))}</span>`).join('')}</div>
-    <div class="legend"><span><i class="off"></i>сутки ${esc(M.shift.off.join('–'))}</span><span><i></i>ночь ${esc(M.shift.work.join('–'))}</span>
+    <div class="legend"><span><i class="off"></i>сутки</span><span><i></i>ночь</span>
     <span><i class="hol"></i>праздник или перенос</span>${state.me?'<span><i class="mine"></i>ваши смены</span>':''}</div>`;
   const panel = `<section class="card calendar-card">${monthBar()}${reminder}
     <div class="seg views" role="group" aria-label="Вид">${views.map(([k,t])=>`<button type="button" data-act="view" data-v="${k}" aria-pressed="${state.view===k}">${t}</button>`).join('')}</div>
     ${filter}
     ${state.view==='grid'?grid(mk,focus,now)+dayCard()+legend:state.view==='list'?agenda(mk,focus,now):''}
   </section>`;
-  const calendar = `<section class="card reminders"><h3>${symbol('calendar')}Календарь отделения</h3>
+  const calendar = `<details class="card reminders"><summary>Календарь отделения</summary>
     <p class="lead small">Утверждённые смены · без напоминаний</p>
     <div class="row2"><a class="btn" href="${esc(webcal('all'))}">Подписаться</a><button type="button" class="btn" data-act="copyall">Скопировать ссылку</button></div>
-    <p class="lead small">Обновлено ${esc(updatedText())}. Время Екатеринбурга.</p></section>`;
+    <p class="lead small">Обновлено ${esc(updatedText())}.</p></details>`;
   return `<div class="calendar-layout">${nowCard}${versions}${panel}${state.view==='load'?loadCards(mk):''}${calendar}</div>`;
 }
 // Норма 1 ставки за месяц: часы в неделю / 5 × рабочие дни месяца по календарю РФ − сокращённые предпраздничные часы
@@ -1524,12 +1550,12 @@ function selectedWishTarget(now) {
   return {mk,deadline,discussion:true,phase,open:phase === 'open'};
 }
 function wishPeriodText(t) {
-  if (t.open) return 'До '+DL+NB+GEN[wall(t.deadline).getUTCMonth()]+' включительно · Екатеринбург';
+  if (t.open) return 'До '+DL+NB+GEN[wall(t.deadline).getUTCMonth()]+' включительно';
   switch(t.phase) {
     case 'published': return 'График опубликован. Приём пожеланий завершён.';
     case 'inactive': return 'Приём в этом месяце пока закрыт.';
     case 'loading': return 'Проверяем приём пожеланий…';
-    default: return 'Сохраните выбор на устройстве. Для отправки нужна связь с сервером.';
+    default: return 'Для отправки нужна связь с сервером.';
   }
 }
 function renderWishEntry() {
@@ -1638,7 +1664,7 @@ function renderWishSignals(mk) {
     return '<section class="card">'+title+'<p role="status">'+message+'</p>'+(wishSignals.loading?'':retry)+'</section>';
   }
   const time=esc(new Date(s.asOf).toLocaleString('ru-RU',{timeZone:'Asia/Yekaterinburg',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}));
-  const stamp='<p class="lead small">Данные на '+time+' · Екатеринбург</p>';
+  const stamp='<p class="lead small">Данные на '+time+'</p>';
   const conflict=s.warnings?.includes('CONFLICTING_WISHES');
   const ownSaved=state.me&&store.get('dezh:wish:'+state.me+':'+mk);
   const correction=conflict?'<p role="status">В этом снимке есть заявки, где «Хочу» совпадает с запретом или отпуском. Заявки сохранены; на спорных датах учитывается запрет.</p><p class="lead small">'+(ownSaved?'Ниже показан выбор этого устройства. Серверная заявка сюда не загружается.':'На этом устройстве нет сохранённого выбора. Пустая форма не означает, что серверная заявка пуста. Для изменения нужен полный набор ваших пожеланий.')+'</p>'+(state.me&&!state.picking?'<button type="button" class="btn" data-act="reviewwish">Проверить мой выбор</button>':''):'';
@@ -1916,7 +1942,7 @@ function renderFiles() {
     <p class="lead small">Лист для печати появится после утверждения ЕЮ.</p>
     <button class="btn" type="button" data-act="ackview" data-mk="${mk}">Открыть предварительный график</button></section>`).join('');
   if (wall(now).getUTCDate() > DL && !D.months[pend]) status += `<section class="card pending-file"><h3>${esc(monthTitle(pend))}</h3>
-    <p class="lead">Пожелания собраны. ЕЮ проверяет черновик. Лист для печати появится после утверждения.</p></section>`;
+    <p class="lead">ЕЮ проверяет график. Печать после утверждения.</p></section>`;
   const months = WORK.slice().reverse().filter(mk => files[mk]);
   const pdf = mk => D.pdf && D.pdf[mk] && D.pdf[mk].slots;
   for (const mk of months) for (const k of pdf(mk) ? ['pdf', 'xlsx'] : ['xlsx']) fetchFile(...pubFile(mk, k)).catch(() => {});
@@ -2124,11 +2150,14 @@ function render(keepScroll) {
   const current = document.activeElement;
   const sameTab = view.dataset.screen === state.tab;
   const leaveOpen = sameTab && view.querySelector('#daySummary[open]');
+  const keepReminders=sameTab&&view.querySelector('details.reminders[open]');
   const restore = sameTab && current && view.contains(current) ? current : null;
+  syncOfficeTab();syncShell();
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===state.tab?'page':'false'));
   moveLens();
   view.dataset.screen = state.tab;
   view.innerHTML = state.tab==='me'?renderMe():state.tab==='all'?renderAll():state.tab==='wish'?renderWish():renderFiles();
+  if(keepReminders&&view.querySelector('details.reminders'))view.querySelector('details.reminders').open=true;
   const cal = view.querySelector('.calendar-card');
   if (cal && state.tab==='all' && state.view==='grid') watchCodes(cal,CODE);
   if (leaveOpen && document.getElementById('daySummary')) document.getElementById('daySummary').open=true;
@@ -2237,7 +2266,7 @@ async function send() {
   }
 }
 document.querySelector('.tabs').addEventListener('click', e => {
-  const b = e.target.closest('.tab'); if (!b) return;
+  const b = e.target.closest('.tab'); if (!b || b.dataset.tab==='office') return;
   state.tab = b.dataset.tab; state.picking = false; store.set('dezh:tab', state.tab); render();
 });
 view.addEventListener('click', e => {

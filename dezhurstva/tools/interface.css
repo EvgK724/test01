@@ -74,17 +74,22 @@ main{
 #wishNotice{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
 #wishNoticeLabel{flex:1 1 13em}
 #wishNoticeDismiss{min-width:44px;font-size:1.3rem}
-/* Навигация. Размер выделения рассчитывается по сетке с равными колонками. */
-.tabs-wrap{position:fixed;bottom:0;left:0;right:0;z-index:9;padding:7px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(transparent,#08121fd9 52%,#08121f);pointer-events:none}
+/* Панель доходит до края экрана. Учитываем зону жестов один раз внутри панели. */
+.tabs-wrap{position:fixed;bottom:0;left:0;right:0;z-index:9;padding:0 max(0px,env(safe-area-inset-right,0px)) 0 max(0px,env(safe-area-inset-left,0px));pointer-events:none}
 nav.tabs{
   display:grid;grid-template-columns:19fr 24fr 33fr 24fr;position:relative;pointer-events:auto;
-  margin:auto;max-width:580px;padding:5px;border:1px solid #365269;border-radius:24px;background:#101f30ef;
-  box-shadow:0 10px 32px #020c1daa;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  margin:auto;max-width:580px;padding:5px 5px max(4px,calc(env(safe-area-inset-bottom,0px) - 13px));
+  border:1px solid #365269;border-bottom:0;border-radius:21px 21px 0 0;background:#101f30f7;
+  box-shadow:0 -5px 24px #020c1d50;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
 }
-.tab{position:relative;z-index:1;min-height:57px;color:var(--text-2);font-size:min(.835rem,4.03vw);font-weight:590;letter-spacing:-.015em;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;padding:4px 0;border-radius:19px;white-space:nowrap}
-.tab svg{width:1.4rem;height:1.4rem}
+.tab{position:relative;z-index:1;min-width:0;min-height:52px;font-family:inherit;line-height:1.19;border:0;cursor:pointer;background:transparent;color:var(--text-2);font-size:min(.835rem,4.03vw);font-weight:590;letter-spacing:-.015em;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;padding:4px 0;border-radius:16px;white-space:nowrap}
+.tab svg{width:1.36rem;height:1.36rem}
 .tab[aria-current=page]{color:#99ffe6;font-weight:670}
-.lens{position:absolute;pointer-events:none;inset:5px auto 5px 5px;width:var(--active-width,20%);border-radius:18px;background:#1b454b;transform:translateX(var(--active-left,0px));transition:transform .29s var(--ease),width .29s var(--ease)}
+nav.tabs.with-office{grid-template-columns:16fr 21fr 15fr 29fr 19fr}
+.with-office .tab{font-size:min(.835rem,3.97vw)}
+.tab:focus-visible{outline:3px solid #a9d0ff;outline-offset:-2px}
+.lens{position:absolute;pointer-events:none;inset:5px auto max(4px,calc(env(safe-area-inset-bottom,0px) - 13px)) 5px;width:var(--active-width,20%);border-radius:16px;background:#1b454b;transform:translateX(var(--active-left,0px));transition:transform .29s var(--ease),width .29s var(--ease)}
+@media(min-width:781px){nav.tabs{max-width:610px}.tab{min-height:56px}}
 .badge{position:absolute;top:5px;left:calc(50% + 7px);width:12px;height:12px;border-radius:50%;background:var(--warn);border:2px solid #122335}
 /* Мои дежурства */
 .who-row{padding-inline:3px;gap:10px;flex-wrap:wrap;container-type:inline-size}

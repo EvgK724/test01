@@ -116,3 +116,45 @@ test('Unanimous preliminary data cannot leak into active shifts or printable fil
   D.months[mk].status='final';
   assert.equal(nextDuty('a',Date.parse(iso)).mk,mk);
 });
+
+test('The private shell can select only public tabs, without exposing a profile or draft', () => {
+  const messages=[];
+  const parent={postMessage:(m,origin)=>messages.push([Object.keys(m).sort(),m.tab,origin])};
+  const ctx={state:{me:'',tab:'me'},C:{organizer:'a'},location:{search:'?layout=tabs'},
+     window:{parent, addEventListener:(type,fn)=>{if(type==='message')ctx.receive=fn;}},
+     document:{querySelectorAll:()=>[]},tabsWrap:{hidden:false},URLSearchParams,
+     setTabsH(){},badge(){},render(){ctx.syncShell()}};
+  vm.runInNewContext(block('let shellOrigin=', 'function officeCard('),ctx);
+  const origin='https://n-example-0lu-script.googleusercontent.com';
+  const call=(src,url,tab)=>ctx.receive({source:src,origin:url,data:{kind:'pso-tab-open',tab}});
+  call({},origin,'wish');
+  call(parent,'https://example.invalid','all');
+  call(parent,origin+'.invalid','all');
+  call(parent,origin,'office');
+  assert.deepEqual(messages,[]);
+  assert.equal(ctx.tabsWrap.hidden,false);
+  call(parent,origin,'all');
+  assert.equal(ctx.tabsWrap.hidden,true);
+  assert.deepEqual(messages,[[['kind','tab'],'all',origin]]);
+  assert.equal(ctx.state.tab,'all');
+  ctx.state.me='b';
+  call(parent,origin,'files');
+  assert.equal(ctx.state.me,'b');
+  assert.equal(ctx.state.tab,'files');
+  assert.equal(messages.length,2);
+});
+
+test('Paired owner tab requires a matching private URL and selection', async()=>{
+  const id='x'.repeat(55),url='https://script.google.com/macros/s/'+id+'/exec';
+  const ctx={OFFICE_PIN:crypto.createHash('sha256').update(url).digest('hex'),crypto:crypto.webcrypto,
+             window:{crypto:crypto.webcrypto},TextEncoder};
+  vm.runInNewContext(block('async function sha256Hex(', 'let shellOrigin='),ctx);
+  assert.equal(await ctx.pinnedOffice(url),url);
+  assert.equal(await ctx.pinnedOffice(id),url);
+  for(const rejected of [url+'?x=y',url.replace('script.google.com','example.invalid'),'y'.repeat(55)]) {
+    assert.equal(await ctx.pinnedOffice(rejected),'');
+  }
+  assert(source.includes('state.me===C.organizer&&!state.picking'));
+  assert(!source.includes('Екатеринбург'));
+  assert(!source.includes('target="_blank" rel="noopener noreferrer">\u0024{inside}'));
+});

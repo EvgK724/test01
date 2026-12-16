@@ -1,6 +1,6 @@
 // Network first. Cache only the public schedule and the app's own static shell.
 // Never store requests for votes, notes, private links, printed sheets, or other apps.
-const SHELL = 'dezhurstva-v3';
+const SHELL = 'dezhurstva-v4';
 const here = new URL('./',self.location);
 const page = here.href;
 const icons = ['icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'];
@@ -18,7 +18,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
-  await caches.delete('dezhurstva-v2');
+  await Promise.all(['dezhurstva-v2','dezhurstva-v3'].map(name=>caches.delete(name)));
   await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
