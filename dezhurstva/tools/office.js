@@ -27,6 +27,15 @@ const elRow=(el,cls='between')=>add(el,'div','',cls);
 const block=(el,cls='')=>add(el,'section','','surface '+cls);
 const p0=()=>checked||db.plans[index];
 const vk=()=>edit||p0().vector;
+// A reserve is eligible in the private picker only. Head counts, workload
+// and absence decisions include that person only after an assignment.
+const reserves=()=>db.reserve||[];
+const choicesForEdit=()=>[...reserves(),...db.order];
+const hasAssignment=(id,v=vk())=>v.includes(db.roster.indexOf(id));
+const assignedReserve=()=>reserves().filter(id=>hasAssignment(id));
+const planDoctors=()=>[...db.order,...assignedReserve()];
+const missingRequests=()=>[...db.missing,...(db.reserveMissing||[]).filter(id=>hasAssignment(id))];
+const vacationDecisions=()=>[...db.vacation,...(db.reserveVacation||[]).filter(x=>hasAssignment(x.who))];
 const date=i=>db.month+'-'+String(i+1).padStart(2,'0');
 const who=i=>db.roster[vk()[i]];
 const tone=(el,id)=>el.style.setProperty('--tone',tags[db.roster.indexOf(id)%tags.length]);
@@ -149,19 +158,19 @@ function segmented(el,labels,active,fn){
 function report(el){
  const p=p0(),box=block(el);
  const item=(caption,body,cls='')=>{const node=elRow(box,'reviewitem '+cls);add(node,'b',caption);add(node,'small',body)};
- if(db.missing.length)item('Нет пожеланий',db.missing.map(n).join(', ')+'. Использованы общие условия. Сверьте доступность до согласования.');
+ if(missingRequests().length)item('Нет пожеланий',missingRequests().map(n).join(', ')+'. Использованы общие условия. Сверьте доступность до согласования.');
  if(db.note)item('По вашему решению',db.note,'good');
  for(const w of p.warnings){
    let t=w.code==='yes'?'Не попали в график желаемые даты — '+shortDates(w.detail)+'.':w.code==='throughDay'?'Дежурства через день — '+(+w.detail.slice(-2)-2)+' и '+Number(w.detail.slice(-2))+'.':w.code==='commentNeedsHumanReview'?w.detail:warningText(w);
    item(n(w.id)+(w.code==='commentNeedsHumanReview'?' · комментарий':''),t);
  }
- if(!p.warnings.length&&!db.missing.length)item('Ограничения соблюдены','Перед показом врачам проверьте смены.','good');
+ if(!p.warnings.length&&!missingRequests().length)item('Ограничения соблюдены','Перед показом врачам проверьте смены.','good');
 }
 function workLoad(el){
  const p=p0(),box=block(el);
 
  const maximum=Math.max(...Object.values(p.stats).map(x=>x.hours),1);
- for(const id of db.order){
+ for(const id of planDoctors()){
    const v=p.stats[id],w=db.wishes[id],row=add(box,'details','','dataRow');
    const sum=add(row,'summary');tag(sum,id);
    const right=add(sum,'div',v.count+' '+(v.count%10===1&&v.count!==11?'смена':v.count%10>=2&&v.count%10<=4&&(v.count<10||v.count>20)?'смены':'смен')+' · '+dur(v.hours),'count');add(right,'span','  ›');
@@ -192,7 +201,7 @@ function votes(el){
    if(entry.at)add(line,'small',when(entry.at));
  }
  add(box,'p','Версия '+db.version+'. Врачи выбирают фамилию сами.','tiny');
- if(v.ready&&!v.signed&&db.canPublish){
+ if(!checked&&v.ready&&!v.signed&&db.canPublish){
    const b=btn(box,'Утвердить и опубликовать',async()=>{
     if(!await ask('Утвердить '+label(db.month).toLowerCase()+'?','Врачи согласились с версией '+db.version+'. Рабочий график появится в приложении, подписках на календарь, Excel и на листе для печати.','Утвердить'))return;
     await taskCycle('Повторно проверяю ответы…',async()=>{
@@ -233,7 +242,7 @@ function unavailable(id,i){
 // Fast hints while editing. The server validates the entire month again before it stores a draft.
 function conflicts(v){
  const result=[],assigned=i=>i<0?db.previous[i+2]:db.roster[v[i]];
- const days=Object.fromEntries(db.order.map(id=>[id,[]]));
+ const days=Object.fromEntries(choicesForEdit().map(id=>[id,[]]));
  for(let i=0;i<v.length;i++){
   const id=assigned(i),k=date(i),w=db.wishes[id],why=unavailable(id,i);
   if(why)result.push([i,n(id)+' · '+(i+1)+' — '+why.toLowerCase()]);
@@ -241,7 +250,8 @@ function conflicts(v){
   else if(assigned(i-2)===id&&!db.rules?.[id]?.shortRest&&!(i>=2&&w.yes.includes(date(i-2))&&w.yes.includes(k)))result.push([i,n(id)+' · '+(i+1)+' — дежурство через день']);
   days[id]?.push(i);
  }
- for(const id of db.order){
+ for(const id of choicesForEdit()){
+  if(reserves().includes(id)&&!days[id].length)continue;
   const d=days[id],w=db.wishes[id],f=d.filter(i=>db.off.includes(date(i)));
   const rule=db.rules?.[id];
   if(rule&&d.length>rule.limit)result.push([d[rule.limit],n(id)+' · максимум смен — '+rule.limit]);
@@ -271,13 +281,18 @@ function selectShift(){
    tag(picker,id);add(picker,'p','Смена закреплена по вашему решению.','soft');
  }else{
    const replace=elRow(picker,'people');
-   for(const choice of db.order){
+   for(const choice of choicesForEdit()){
     const v=edit.slice();v[day]=db.roster.indexOf(choice);
     const mine=id===choice;
     const blocked=unavailable(choice,day);
     const w=db.wishes[choice];
     const row=btn(replace,'',()=>{dlg.close();if(!mine)applyEdit(v)},'person');
-    tag(row,choice);row.disabled=!!blocked;row.setAttribute('aria-pressed',String(mine));
+    tag(row,choice);
+    if(reserves().includes(choice)){
+     row.classList.add('reserve');add(row,'small','Резерв','reserve-label');
+     row.setAttribute('aria-label',n(choice)+' · резерв'+(blocked?' · '+blocked:''));
+    }
+    row.disabled=!!blocked;row.setAttribute('aria-pressed',String(mine));
     const reason=mine?'✓':blocked||((w.yes.includes(k)||w.yesWd.includes((new Date(k+'T12:00Z').getUTCDay()+6)%7))?'Хочу':'');
     if(reason)add(row,'small',reason,mine?'good':'');
    }
@@ -348,7 +363,7 @@ function board(el){
   add(b,'b',i+1);add(b,'span',codes[id],'ident').dataset.code=id;
  });
  const keys=elRow(box,'keys');
- for(const id of db.order)if(codes[id].length>2){
+ for(const id of planDoctors())if(codes[id].length>2){
   const line=elRow(keys,'key');tone(line,id);
   add(line,'b',codes[id]).dataset.code=id;add(line,'span',n(id));
  }
@@ -374,7 +389,7 @@ function board(el){
      const z=JSON.parse(await f.text());
      if(original!==edit||waiting)return;
      if(z.month!==db.month||!z.duty||Object.keys(z.duty).length!==edit.length)throw Error('MONTH');
-     const vector=edit.map((_,i)=>{const one=z.duty[date(i)];if(!Array.isArray(one)||one.length!==1||!db.order.includes(one[0]))throw Error('ENTRY');return db.roster.indexOf(one[0])});
+     const vector=edit.map((_,i)=>{const one=z.duty[date(i)];if(!Array.isArray(one)||one.length!==1||!choicesForEdit().includes(one[0]))throw Error('ENTRY');return db.roster.indexOf(one[0])});
      applyEdit(vector);
     }catch{issue.textContent='Проверьте месяц и состав. На каждый день нужен один врач.';issue.scrollIntoView({block:'nearest'})}
    };
@@ -390,14 +405,14 @@ function consent(el){
  const box=block(el,'accept lift');
  add(box,'h2',db.status==='draft'?'Перед согласованием':'Повторное согласование');
  if(db.status!=='draft')add(box,'p','После изменения смен всем врачам нужно будет ответить заново.','caution');
- const decisions=db.vacation.map(entry=>{
+ const decisions=vacationDecisions().map(entry=>{
   const l=add(box,'label','','vacRow');add(l,'span',n(entry.who)+' · '+fullDate(entry.date));
   const s=add(l,'select');
   for(const [value,name]of [['','Выбрать отметку'],['vacation','Отпуск в графике'],['private_absence','Не показывать причину']]){const o=add(s,'option',name);o.value=value}
   return {entry,s};
  });
  function check(t){const l=add(box,'label'),c=add(l,'input');c.type='checkbox';add(l,'span',t);return c}
- const a=check('Проверил смены, пожелания и предупреждения.'+(db.missing.length?' Уточнил ограничения у тех, кто не подал заявку.':''));
+ const a=check('Проверил смены, пожелания и предупреждения.'+(missingRequests().length?' Уточнил ограничения у тех, кто не подал заявку.':''));
  const b=check('Разрешаю показать фамилии, смены и отмеченные отпуска всем, у кого есть доступ к приложению. Пожелания и причины отсутствия останутся закрытыми.');
  const publish=btn(box,db.status==='draft'?'Показать врачам':'Показать новую версию',async()=>{
    if(!a.checked||!b.checked||!db.canPublish||edit||waiting)return;
@@ -452,19 +467,28 @@ function draw(){
   const row=elRow(left,'between savedLine');
   add(row,'span','Сохранено · '+when(d.saved.at),'good');
   btn(row,'Сбросить',discardSaved);
+  for(const id of assignedReserve()){
+   const shifts=vk().flatMap((x,i)=>d.roster[x]===id?[i+1]:[]);
+   add(left,'p',n(id)+' · резерв · '+shifts.join(', ')+' '+new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(d.month+'-01T12:00Z')).replace(/^\d+\s+/,''),'reserve-note');
+  }
  }
  board(left);
  if(!edit){
   if(d.votes&&!checked)votes(right);
+  if(d.votes&&checked){
+   const earlier=more(right,'Ответы по версии '+d.version);
+   add(earlier,'p','Эти ответы относятся к графику, который сейчас видят врачи.','soft');
+   votes(earlier);
+  }
   if(status==='draft'||checked){
-   const warnings=p0().warnings,any=d.missing.length>0;
+   const warnings=p0().warnings,any=missingRequests().length>0;
    const count=warnings.length+(any?1:0);
    const details=more(right,count?'Проверить · '+count:'Проверка графика',any);
    report(details);
   }
   const extra=more(right,'Нагрузка и пожелания');
   metrics(extra);workLoad(extra);
-  add(extra,'p',(d.automated?'Авторасчёт · '+when(d.computedAt):'Проверка · '+when(d.sourceAsOf))+' · Заявки '+d.sourceCount+' из '+d.order.length,'tiny');
+  add(extra,'p',(d.automated?'Авторасчёт · '+when(d.computedAt):'Проверка · '+when(d.sourceAsOf))+' · Заявки '+(planDoctors().length-missingRequests().length)+' из '+planDoctors().length,'tiny');
   if((status==='draft'||checked)&&d.canPublish)consent(right);
  }else{
   const info=more(right,'Условия дежурств');

@@ -92,3 +92,11 @@ button{text-align:center}
 #office .release-line p{font-size:.91rem;flex:1 1 13em}
 #office .release-line button{min-height:44px;color:var(--mint);max-width:100%}
 #office .release-line button[hidden]{display:none}
+
+#choices .person.reserve{border-color:#417f7a;background:#112e38}
+#choices .person.reserve .reserve-label{font-weight:650;color:var(--mint);margin-inline-start:auto}
+#choices .person.reserve[aria-pressed=true]{border-color:var(--mint);background:#164141}
+#choices .person.reserve[disabled]{border-color:#32475e;background:transparent}
+#choices .person.reserve[disabled] .reserve-label{color:var(--sub)}
+#choices .reserve .nTag{flex:1 1 auto;min-width:0}
+.reserve-note{margin:10px 0 0;font-size:.94rem;line-height:1.4;color:var(--mint);overflow-wrap:anywhere}
