@@ -132,23 +132,47 @@ test('Four equal destinations stay in this window. Organizer entry is a profile 
   assert.doesNotMatch(block('async function openOffice(', 'function setupOffice('),/location[. ]|window.open|<iframe/);
 });
 
-test('A standalone window stays inside its visible area, even when the display is taller',()=>{
+test('Home Screen corrects a single missing status inset without using unscaled screen height',()=>{
   const ctx={};
-  vm.runInNewContext(block('function visibleEdge(', '(function bindScreen()'),ctx);
-  const h=ctx.visibleEdge;
-  assert.equal(h(706,0,false),'706px');
-  assert.equal(h(755,0,false),'755px');
-  assert.equal(h(478,0,true),'478px');
-  assert.equal(h(440,38,true),'478px');
-  assert.equal(h(755,89,false),'755px');
-  assert.equal(h(706.87,-12,true),'706px');
-  assert.equal(h(undefined,0,false),'');
-  assert.equal(h(0,0,false),'');
-  const layout=block('(function bindScreen()', 'function titlePosition(');
-  assert.doesNotMatch(layout,/screen\.(width|height)|innerHeight|--frame-h/);
+  vm.runInNewContext(block('function pageExtent(', '(function bindScreen()'),ctx);
+  const sample={layout:706,visual:660,offset:0,editing:false,phone:true,width:326,sw:375,sh:812,top:53};
+  const result=props=>ctx.pageExtent({...sample,...props});
+  const h=props=>result(props).height;
+  // 1125 × 2436 at 115% page zoom. The display and content use different units.
+  assert.equal(h({}),'');
+  assert.equal(h({sw:326,sh:706}),'');
+  assert.equal(h({layout:812}),'706px');
+  assert.equal(h({layout:660,painted:y=>y===704}),'706px');
+  assert.equal(h({layout:660,painted:()=>false}),'');
+  assert.equal(h({layout:660,visual:660}),'');
+  assert.equal(h({layout:706,visual:706,sw:326}),'');
+  assert.equal(h({width:390,sw:390,layout:844,sh:844,visual:797,top:47}),'');
+  assert.equal(h({width:390,sw:390,layout:844,sh:844,visual:755,top:47}),'755px');
+  assert.equal(h({visual:660,phone:false}),'660px');
+  assert.equal(h({visual:660,top:0}),'660px');
+  assert.equal(h({visual:440,offset:38,editing:true}),'478px');
+  assert(result({visual:440,offset:38,editing:true}).keyboard);
+  assert(!result({editing:true}).keyboard);
+  assert.equal(h({visual:0}),'');
+  assert.equal(h({visual:undefined}),'');
+  assert.equal(h({layout:326,visual:326,width:706}),'');
+});
+
+test('Floating four-way navigation overlays scrolling content with a reachable end',()=>{
   const css=fs.readFileSync(path.join(__dirname,'interface.css'),'utf8');
-  assert.match(css,/#appFrame\s*\{\s*position:fixed;inset:0;max-height:var\(--visible-edge,100%\)/);
-  assert(source.indexOf('id="appFrame"') < source.indexOf('<main id="main"'));
+  const section=(from,to)=>css.slice(css.indexOf(from),css.indexOf(to,css.indexOf(from)+from.length));
+  const shell=section('#appFrame{','body{font-weight');
+  assert(shell.includes('height:var(--page-height,100%)')&&!shell.includes('position:fixed'));
+  const band=section('.tabs-wrap{','nav.tabs{');
+  assert(band.includes('position:absolute')&&band.includes('pointer-events:none')&&!band.includes('background'));
+  assert(band.includes('safe-area-inset-bottom')&&band.includes('safe-area-inset-left'));
+  const tabs=section('nav.tabs{','.tab{');
+  assert(tabs.includes('border-radius:999px')&&tabs.includes('pointer-events:auto'));
+  assert(tabs.includes('-webkit-backdrop-filter:blur(')&&tabs.includes('backdrop-filter:blur('));
+  assert(css.includes('prefers-reduced-transparency:reduce'));
+  assert(css.includes('calc(var(--tabs-h) + 16px)')&&css.includes('calc(var(--tabs-h) + 12px)'));
+  assert(!source.includes('--visible-edge'));
+  assert(source.indexOf('id="appFrame"')<source.indexOf('<main id="main"'));
   assert(source.includes('</nav></div>\n</div>'));
 });
 

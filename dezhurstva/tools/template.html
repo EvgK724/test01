@@ -415,12 +415,28 @@ function moveLens() {
   lensAt = i;
 }
 
-// The display, page zoom and the visible window can have different heights.
-// CSS owns both edges. A smaller visual viewport may only shrink the frame.
-function visibleEdge(visual, offset, editing) {
-  if (!Number.isFinite(visual) || visual <= 0) return '';
-  const shift = editing && Number.isFinite(offset) ? Math.max(0,offset) : 0;
-  return Math.floor(visual + shift) + 'px';
+// On some Home Screen launches the visual viewport omits the status bar
+// even in an edge-to-edge window. Only correct a verified single-inset gap.
+// A physical display height is never assigned to a zoomed document.
+function pageExtent({layout,visual,offset,editing,phone,width,sw,sh,top,painted}){
+  if(!Number.isFinite(layout)||layout<=0)return {height:'',keyboard:false};
+  const visible=Number.isFinite(visual)&&visual>0?visual:layout;
+  const keyboard=!!editing && layout-visible>85;
+  let bound=Math.min(layout,visible+(keyboard&&Number.isFinite(offset)?Math.max(0,offset):0));
+  if(phone&&!keyboard&&top>0&&width>0&&layout>width&&sh>sw&&sw>0){
+    const ratio=width/sw;
+    const expected=Math.round(ratio*sh);
+    // Check the aspect ratio independently from both viewport heights.
+    const oneInset=d=>d>0&&d<=top+4&&
+      (Math.abs(d-top)<=Math.max(2,top*.15)||Math.abs(d-top*ratio)<=3);
+    if(ratio>=.72&&ratio<=1.12&&oneInset(expected-bound)&&
+       (expected<=layout+1||painted?.(expected-2))){
+      bound=expected;
+    }else if(oneInset(layout-bound)&&expected>=layout-2){
+      bound=layout;
+    }
+  }
+  return {height:Math.abs(bound-layout)<1?'':Math.floor(bound)+'px',keyboard};
 }
 (function bindScreen() {
   const vv = window.visualViewport, frameBox=document.getElementById('appFrame');
@@ -434,8 +450,15 @@ function visibleEdge(visual, offset, editing) {
     // or a wider page zoom still uses the entire visible width.
     const pinching=vv && vv.scale>1.025 && vv.width+2<document.documentElement.clientWidth;
     if (!pinching) {
-      const edge=visibleEdge(vv?.height,vv?.offsetTop,editing);
-      if (frameBox.style.getPropertyValue('--visible-edge')!==edge)frameBox.style.setProperty('--visible-edge',edge);
+      const phone=(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)&&/iPhone|iPod/.test(navigator.userAgent);
+      const {height,keyboard}=pageExtent({
+        layout:document.documentElement.clientHeight,visual:vv?.height,offset:vv?.offsetTop,editing,phone,
+        width:document.documentElement.clientWidth,sw:screen.width,sh:screen.height,
+        top:parseFloat(getComputedStyle(frameBox).paddingTop)||0,
+        painted:y=>!!document.elementFromPoint(document.documentElement.clientWidth/2,y)
+      });
+      if(frameBox.style.getPropertyValue('--page-height')!==height)frameBox.style.setProperty('--page-height',height);
+      frameBox.classList.toggle('keyboard',keyboard);
       if(!editing && (window.scrollY || window.scrollX))window.scrollTo(0,0);
     }
     rootStyle.setProperty('--tabs-h',tabsWrap.offsetHeight+'px');
