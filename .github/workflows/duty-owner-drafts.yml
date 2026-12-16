@@ -33,3 +33,8 @@ jobs:
           DUTY_OWNER_READER_URL: ${{ secrets.DUTY_OWNER_READER_URL }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python -B dezhurstva/tools/owner_bridge/runner.py
+      - name: Refresh app notifications for a verified phone release
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 1
+        continue-on-error: true
+        run: python -B dezhurstva/tools/release_note.py

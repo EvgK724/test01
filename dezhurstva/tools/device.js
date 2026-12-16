@@ -106,5 +106,13 @@ function deviceService(endpoint) {
     const mac=hex(new Uint8Array(await crypto.subtle.sign('HMAC',key.key,utf8.encode('request-v2\n'+id+'\n'+body))));
     return {v:2,id,body,mac};
   }
-  return {read:()=>record(),discard,enroll,call,notificationProof};
+  // Only a verified phone-service response sets this offset. Bind a single
+  // read-only probe to the exact release, independent of push permissions.
+  function releaseProof(nonce,month,phase,version) {
+    if(serverOffset===null)throw Error('PHONE');
+    return notificationProof(Math.round(Date.now()+serverOffset),nonce,{
+      endpoint:'pso:release:v1',p256dh:month,auth:phase+'/'+version
+    });
+  }
+  return {read:()=>record(),discard,enroll,call,notificationProof,releaseProof};
 }

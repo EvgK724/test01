@@ -1,6 +1,6 @@
 // Runs in the app's own document. The shadow root isolates the editor's style,
 // not its authorization. Freshness, permissions and all changes are verified by the server.
-function createDutyEditor(host,api,scroller,refreshButton) {
+function createDutyEditor(host,api,scroller,refreshButton,release) {
 const root=host.attachShadow({mode:'open'});
 root.append(document.getElementById('officeTemplate').content.cloneNode(true));
 const $=id=>id==='cycleReload'?refreshButton:root.getElementById(id);
@@ -60,11 +60,72 @@ async function taskCycle(title,fn){
  catch(e){if(destroyed)return;if(/OWNER_REQUIRED|PRIVATE_STORAGE_ACL_REQUIRED/.test(String(e?.message||e))){db=null;checked=null;edit=null;main.replaceChildren();}flash.textContent='';issue.textContent=errorText(e);issue.scrollIntoView({block:'nearest'})}
  finally{waiting=false;if(!destroyed){app.setAttribute('aria-busy','false');main.inert=false;$('cycleReload').disabled=false}}
 }
-async function fetchMonth(month){
- const record=await api('ownerDashboard',month||null);if(!record||!record.plans?.length)throw Error('NO_DATA');
+// The durable owner decision and the optional wake-up are separate. Only a
+// signed read of the published month can mark delivery as complete.
+let delivery=null,deliveryTimer=0;
+const pendingPhase=d=>d?.status==='queue'?'preliminary':
+ d?.status==='preliminary'&&d.votes?.signed?'final':'';
+const sameDelivery=(d,t)=>!!t&&d?.month===t.month&&d.version===t.version&&pendingPhase(d)===t.phase;
+function endDelivery(){
+ clearTimeout(deliveryTimer);delivery=null;
+}
+function deliveryStatus(){
+ const t=delivery;
+ if(!sameDelivery(db,t)||destroyed)return;
+ const note=main.querySelector('[data-delivery-note]'),retry=main.querySelector('[data-start-release]');
+ if(!note||!retry)return;
+ const delayed=t.state==='QUEUED'||Date.now()-t.at>180000;
+ const phase=main.querySelector('.header .phase');
+ if(phase)phase.textContent=delayed?'Запрос сохранён':t.phase==='preliminary'?'Отправляем врачам':'Публикуем рабочий график';
+ retry.hidden=!delayed;
+ note.textContent=delayed?'Публикация задерживается. Повторный запуск сохранит все ответы.':
+   t.state==='STARTED'?'Публикация запущена. Статус обновится автоматически.':
+   t.state==='PUBLISHED'?'График доступен. Обновляем кабинет…':'Запускаем публикацию…';
+}
+function watchDelivery(t){
+ clearTimeout(deliveryTimer);
+ if(!t||t!==delivery||destroyed||!sameDelivery(db,t))return;
+ deliveryStatus();
+ if(Date.now()-t.at>180000)return;
+ deliveryTimer=setTimeout(async()=>{
+   if(destroyed||t!==delivery)return;
+   if(document.hidden||officePage.hidden||navigator.onLine===false||waiting||edit||checked||root.querySelector('dialog[open]')){
+    watchDelivery(t);return;
+   }
+   const before=db;
+   try{
+    const updated=await api('ownerDashboard',t.month);
+    if(destroyed||t!==delivery||db!==before||waiting||edit||checked)return;
+    if(updated?.month===t.month&&updated.plans?.length&&!sameDelivery(updated,t)){
+      displayMonth(updated);return;
+    }
+    loaded=Date.now();
+   }catch{} // The normal refresh and manual reload remain available.
+   if(delivery===t)watchDelivery(t);
+ },t.state==='PUBLISHED'&&Date.now()-t.at<3000?1000:15000);
+}
+function startDelivery(month,phase,version){
+ endDelivery();
+ const t=delivery={month,phase,version,state:'STARTING',at:Date.now()};
+ deliveryStatus();
+ if(!release?.start){t.state='QUEUED';deliveryStatus();return}
+ void release.start(month,phase,version).then(state=>{
+   if(destroyed||t!==delivery)return;
+   t.state=state;watchDelivery(t);
+ }).catch(()=>{if(t===delivery){t.state='QUEUED';deliveryStatus()}});
+}
+function displayMonth(record){
  db=record;index=0;day=0;edit=null;undoStack=[];checked=db.saved?.plan||null;
  loaded=Date.now();
- draw();
+ if(!pendingPhase(db))endDelivery();
+ else if(!sameDelivery(db,delivery))startDelivery(db.month,pendingPhase(db),db.version);
+ draw();watchDelivery(delivery);
+}
+async function fetchMonth(month){
+ const record=await api('ownerDashboard',month||null);
+ if(destroyed)return;
+ if(!record||!record.plans?.length)throw Error('NO_DATA');
+ displayMonth(record);
 }
 function ask(title,body,ok){
  return new Promise(done=>{
@@ -135,8 +196,11 @@ function votes(el){
    const b=btn(box,'Утвердить и опубликовать',async()=>{
     if(!await ask('Утвердить '+label(db.month).toLowerCase()+'?','Врачи согласились с версией '+db.version+'. Рабочий график появится в приложении, подписках на календарь, Excel и на листе для печати.','Утвердить'))return;
     await taskCycle('Повторно проверяю ответы…',async()=>{
-     await api('ownerFinalizeCycle',db.month,v.proof,'APPROVE_AND_PUBLISH');
-     b.disabled=true;flash.textContent='Утверждение принято. Ожидается публикация рабочего графика.';await fetchMonth(db.month);
+     const result=await api('ownerFinalizeCycle',db.month,v.proof,'APPROVE_AND_PUBLISH');
+     if(result?.status!=='FINAL_QUEUED'||result.month!==db.month)throw Error('QUEUE_UNCONFIRMED');
+     if(destroyed)return;
+     displayMonth({...db,canPublish:false,votes:{...v,signed:true}});
+     if(!officePage.hidden)scroller.scrollTo(0,0);
     });
    },'');b.style.cssText='margin-top:14px;width:100%';
  }
@@ -334,15 +398,19 @@ function consent(el){
  });
  function check(t){const l=add(box,'label'),c=add(l,'input');c.type='checkbox';add(l,'span',t);return c}
  const a=check('Проверил смены, пожелания и предупреждения.'+(db.missing.length?' Уточнил ограничения у тех, кто не подал заявку.':''));
- const b=check('Разрешаю показать по общей ссылке фамилии, смены и отмеченные отпуска. Пожелания и причины отсутствия останутся закрытыми.');
+ const b=check('Разрешаю показать фамилии, смены и отмеченные отпуска всем, у кого есть доступ к приложению. Пожелания и причины отсутствия останутся закрытыми.');
  const publish=btn(box,db.status==='draft'?'Показать врачам':'Показать новую версию',async()=>{
    if(!a.checked||!b.checked||!db.canPublish||edit||waiting)return;
    const plan=p0();
-   if(!await ask('Показать врачам?',label(db.month)+' · версия '+(db.version+1)+'. Предварительный график будет виден всем, у кого есть ссылка на приложение. Рабочий график и печать появятся только после вашего утверждения.','На согласование'))return;
+   if(!await ask('Показать врачам?',label(db.month)+' · версия '+(db.version+1)+'. Предварительный график появится в разделе «График» у всех, кто может открыть приложение по ссылке. Рабочий график и печать появятся только после вашего утверждения.','На согласование'))return;
    await taskCycle('Повторно проверяю заявки и смены…',async()=>{
     const result=await api('ownerShareCycle',{month:db.month,action:'SHOW_PRELIMINARY',ticket:db.ticket,revision:db.revision,vector:plan.vector,proof:plan.proof,warningsAccepted:a.checked,publicConsent:b.checked,entries:decisions.map(({entry,s})=>({...entry,kind:s.value}))});
-    if(result.status!=='QUEUED_FOR_PRELIMINARY')throw Error('QUEUE_UNCONFIRMED');
-    publish.disabled=true;flash.textContent='Версия в очереди на публикацию.';await fetchMonth(db.month);if(!officePage.hidden)scroller.scrollTo(0,0);
+    if(result?.status!=='QUEUED_FOR_PRELIMINARY'||result.month!==db.month)throw Error('QUEUE_UNCONFIRMED');
+    if(destroyed)return;
+    // Show the accepted version immediately. A parallel dashboard request
+    // would compete with the phone proof for the same server lock.
+    displayMonth({...db,status:'queue',version:db.version+1,canPublish:false,plans:[plan],saved:null,votes:null});
+    if(!officePage.hidden)scroller.scrollTo(0,0);
    });
  },'');
  function sync(){publish.disabled=!a.checked||!b.checked||decisions.some(x=>!x.s.value)}
@@ -359,10 +427,20 @@ function draw(){
  if(other.length>1){const switcher=elRow(head);for(const month of other){const b=btn(switcher,label(month),()=>reload(month));b.disabled=month===d.month}}
  const h=elRow(head);
  add(h,'h2',label(d.month),'month-label');
- const stateText={draft:'Черновик · только вы',queue:'В очереди',preliminary:d.votes?.signed?'Утверждено ЕЮ':d.votes?.ready?'Ждёт утверждения':'На согласовании',final:'Рабочий график'}[status];
+ const stateText={draft:'Черновик · только вы',queue:'Отправляем врачам',preliminary:d.votes?.signed?'Публикуем рабочий график':d.votes?.ready?'Ждёт утверждения':'На согласовании',final:'Рабочий график'}[status];
  add(h,'span',edit?'Правки':checked?'Личный черновик':stateText,'phase');
- if(status==='queue'||status==='preliminary'&&d.votes?.signed)
-   add(head,'p','Врачи получат уведомление, когда график появится в приложении.','soft');
+ if(pendingPhase(d)){
+   const box=add(head,'div','','release-line');
+   const note=add(box,'p','','soft');note.dataset.deliveryNote='';note.setAttribute('role','status');
+   const retry=btn(box,'Повторить запуск',()=>{
+    if(waiting||destroyed||db!==d||!pendingPhase(db))return;
+    startDelivery(db.month,pendingPhase(db),db.version);
+   });
+   retry.dataset.startRelease='';retry.hidden=true;deliveryStatus();
+ }else if(!edit&&!checked&&release?.show&&['preliminary','final'].includes(status)){
+   const box=add(head,'div','','release-line');
+   btn(box,'Открыть в «Графике»',()=>release.show(d.month,status,d.version));
+ }
  if(!d.checkedAt||(!d.previousFinal&&status==='draft')){
   add(head,'p',!d.checkedAt?'Нет свежих данных. Обновите перед согласованием.':'Сначала утвердите предыдущий месяц.','notice');
  }
@@ -404,7 +482,7 @@ return {
  canRefreshVotes:month=>!destroyed&&!waiting&&!edit&&!checked&&!root.querySelector('dialog[open]')&&
    db?.month===month&&db.status==='preliminary'&&!db.votes?.signed,
  destroy(){
-  destroyed=true;motionObserver.disconnect();
+  destroyed=true;endDelivery();motionObserver.disconnect();
   for(const d of root.querySelectorAll('dialog[open]'))d.close('no');
   db=edit=checked=null;undoStack=[];
   refreshButton.onclick=null;refreshButton.disabled=false;

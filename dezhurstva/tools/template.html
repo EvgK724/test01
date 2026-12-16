@@ -633,6 +633,32 @@ async function denyPhone(old){
   await mobileOffice.discard(old).catch(()=>{});
   phoneAlerts.revoked();
 }
+function showReleasedMonth(month,phase,version){
+  if(!isOrganizer()||!inOffice()||editor?.busy()||editor?.editing()||editor?.dirty())return;
+  const m=D.months[month];
+  if(m&&m.version===version&&m.status===phase){phoneAlerts.showMonth(month);return}
+  // The signed dashboard can be newer than this still-open page.
+  // Reload only this installed application, retaining the requested month.
+  try{
+    sessionStorage.setItem('dezh:released',JSON.stringify({month,phase,version,at:Date.now()}));
+    store.set('dezh:tab','all');
+  }catch{toast('Обновите приложение, чтобы открыть график.');return}
+  location.reload();
+}
+function restoreReleasedMonth(){
+  try{
+    const target=JSON.parse(sessionStorage.getItem('dezh:released')||'null');
+    sessionStorage.removeItem('dezh:released');
+    if(!target||!isOrganizer()||!Number.isFinite(target.at)||Math.abs(Date.now()-target.at)>180000||
+        !MK.includes(target.month)||!['final','preliminary'].includes(target.phase))return false;
+    const m=D.months[target.month];
+    if(m.version!==target.version||m.status!==target.phase){
+      toast('Версия графика изменилась. Проверьте месяц в «Графике».');return false;
+    }
+    phoneAlerts.showMonth(target.month);
+    return true;
+  }catch{return false}
+}
 async function bindEditor(key,month){
   const api=async(method,...args)=>{
     if(device?.id!==key.id||!isOrganizer())throw Error('DEVICE_DENIED');
@@ -645,7 +671,10 @@ async function bindEditor(key,month){
   if(!editor){
     const node=document.createElement('div');
     officeMount.replaceChildren(node);
-    editor=createDutyEditor(node,api,main,reloadOffice);
+    editor=createDutyEditor(node,api,main,reloadOffice,{
+      start:phoneAlerts.startRelease,
+      show:showReleasedMonth
+    });
     setOfficeStep('ready');
     await editor.start(month);
   }else{
@@ -800,6 +829,7 @@ async function acceptCount(packet,mk,nonce,now) {
 }
 async function checkVotes(mk,manual=false) {
   if(document.hidden||checkingVotes.has(mk)||mk<C.ownerCycle||!PRE.includes(mk))return;
+  if(navigator.onLine===false){if(manual)toast('Для проверки ответов нужен интернет.');return}
   const c=D.months[mk].confirm;
   if(!manual && Date.now()-(voteUpdated.get(mk)||0)<55000)return;
   checkingVotes.add(mk);
@@ -2336,7 +2366,7 @@ networkStatus();
 render();
 badge();
 setupOffice();
-if(activation===null)ackNotice();
+if(activation===null&&!restoreReleasedMonth())ackNotice();
 void syncTime().then(refreshVotes);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
 phoneAlerts.start();

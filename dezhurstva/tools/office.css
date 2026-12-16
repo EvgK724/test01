@@ -87,3 +87,8 @@ button{text-align:center}
 #office .stack{width:100%}
 @media(min-width:781px) and (max-width:834px){.grid-office{grid-template-columns:minmax(0,1fr)}}
 @media(max-height:480px){#shiftPicker{max-height:90dvh;overflow:auto}}
+
+#office .release-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+#office .release-line p{font-size:.91rem;flex:1 1 13em}
+#office .release-line button{min-height:44px;color:var(--mint);max-width:100%}
+#office .release-line button[hidden]{display:none}
