@@ -132,17 +132,37 @@ test('Four equal destinations stay in this window. Organizer entry is a profile 
   assert.doesNotMatch(block('async function openOffice(', 'function setupOffice('),/location[. ]|window.open|<iframe/);
 });
 
-test('Installed screen repairs a stale iPhone height on resume without applying it over the keyboard',()=>{
-  const screen={};
-  vm.runInNewContext(block('function displayHeight(', '(function bindScreen()'),screen);
-  const h=screen.displayHeight;
-  assert.equal(h(760,760,0,false,true,390,390,844),844);
-  assert.equal(h(760,760,0,false,false,390,390,844),760);
-  assert.equal(h(844,478,0,true,true,390,390,844),478);
-  assert.equal(h(844,440,38,true,true,390,390,844),478);
-  assert.equal(h(365,365,0,false,true,844,390,844),390);
-  assert.equal(h(450,450,0,false,true,390,390,844),450);
-  assert.equal(h(820,820,0,false,true,768,1024,1366),820);
+test('A standalone window stays inside its visible area, even when the display is taller',()=>{
+  const ctx={};
+  vm.runInNewContext(block('function visibleEdge(', '(function bindScreen()'),ctx);
+  const h=ctx.visibleEdge;
+  assert.equal(h(706,0,false),'706px');
+  assert.equal(h(755,0,false),'755px');
+  assert.equal(h(478,0,true),'478px');
+  assert.equal(h(440,38,true),'478px');
+  assert.equal(h(755,89,false),'755px');
+  assert.equal(h(706.87,-12,true),'706px');
+  assert.equal(h(undefined,0,false),'');
+  assert.equal(h(0,0,false),'');
+  const layout=block('(function bindScreen()', 'function titlePosition(');
+  assert.doesNotMatch(layout,/screen\.(width|height)|innerHeight|--frame-h/);
+  const css=fs.readFileSync(path.join(__dirname,'interface.css'),'utf8');
+  assert.match(css,/#appFrame\s*\{\s*position:fixed;inset:0;max-height:var\(--visible-edge,100%\)/);
+  assert(source.indexOf('id="appFrame"') < source.indexOf('<main id="main"'));
+  assert(source.includes('</nav></div>\n</div>'));
+});
+
+test('Title stays put on contact, follows the gesture gradually and stops at every intermediate point',()=>{
+  const ctx={};
+  vm.runInNewContext(block('function titlePosition(', 'let titleLast='),ctx);
+  const pos=y=>ctx.titlePosition(y,68,false).shift;
+  assert.equal(pos(-4),0);assert.equal(pos(0),0);assert.equal(pos(32),0);
+  assert(pos(40)>0 && pos(40)<2);
+  assert.equal(pos(62),15);assert.equal(pos(72),25);assert.equal(pos(91),44);
+  for(let y=1;y<200;y++) assert(pos(y)>=pos(y-1) && pos(y)-pos(y-1)<=1.0001);
+  assert.equal(pos(500),71);
+  assert.equal(ctx.titlePosition(40,68,true).shift,8);
+  assert.doesNotMatch(block('function titlePosition(', 'function monthBar()'),/\.animate\(|setTimeout|setInterval|requestAnimationFrame|touchstart/);
 });
 
 test('The previous private bookmark cannot give device access', async()=>{

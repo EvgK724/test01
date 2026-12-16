@@ -34,7 +34,16 @@
 [hidden]{display:none!important}
 html,body{height:100%;width:100%;margin:0;overflow:hidden}
 html,body{overscroll-behavior:none}
-body{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100dvh;height:var(--frame-h,100dvh);padding-top:env(safe-area-inset-top,0px);font-weight:475;background:radial-gradient(ellipse 650px 440px at 75% -12%,#0b2b38,transparent 88%);font-variant-numeric:tabular-nums}
+/* Only the content scrolls. Neither the display size nor a large card can
+   push the tab bar below the visible area of an installed iPhone app. */
+#appFrame{
+  position:fixed;inset:0;max-height:var(--visible-edge,100%);
+  display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  min-height:0;overflow:hidden;padding-top:env(safe-area-inset-top,0px);
+}
+#appFrame>main{grid-row:1}
+#appFrame>.tabs-wrap{grid-row:2}
+body{font-weight:475;background:radial-gradient(ellipse 650px 440px at 75% -12%,#0b2b38,transparent 88%);font-variant-numeric:tabular-nums}
 body,button,input,textarea,select{font-family:var(--sans)}
 h1,h2,h3,h4,p,ul,dl,dd{margin:0}
 ul{list-style:none;padding:0}
@@ -47,7 +56,7 @@ a,button,summary{-webkit-touch-callout:default;touch-action:manipulation;cursor:
 button,input,textarea,select{font:inherit;color:inherit;border:0;background:none;min-width:0}
 button{padding:0;text-align:center}
 a,button,select,summary{transition:background-color .16s,border-color .16s,color .16s,transform .18s var(--ease)}
-:is(a,button,summary):active:not(:disabled){transform:scale(.974)}
+:is(a,button,summary):active:not(:disabled,.tab){transform:scale(.974)}
 button:disabled{opacity:.5;cursor:default}
 input:not([type=checkbox]),select,textarea{background:#0a1827;border:1px solid #405a73;border-radius:12px;padding:10px 12px;width:100%;font-size:max(16px,.95rem);caret-color:var(--mint)}
 select{min-height:44px} textarea{resize:vertical;min-height:94px;display:block}
@@ -70,10 +79,10 @@ main{
   padding:0 var(--end) 16px var(--start);
   scroll-padding:calc(var(--title-h,68px) + 6px) 0 12px;scrollbar-color:#37536c transparent;overflow-anchor:none;
 }
-.top{margin-inline:calc(-1 * var(--start)) calc(-1 * var(--end));padding:10px var(--end) 14px var(--start);position:sticky;top:0;z-index:8;isolation:isolate;transform:translateY(0)}
+.top{margin-inline:calc(-1 * var(--start)) calc(-1 * var(--end));padding:10px var(--end) 14px var(--start);position:sticky;top:0;z-index:8;isolation:isolate;transform:translate3d(0,var(--title-y,0px),0)}
 .top::before{content:"";position:absolute;inset:0;z-index:-1;background:#081521;opacity:0;transition:opacity .16s}
 .top.raised::before{opacity:1;box-shadow:0 1px #263e52,0 5px 14px #030a172b}
-.top.tucked{transform:translateY(-105%);pointer-events:none}
+.top.tucked{pointer-events:none}
 .top.tucked:focus-within{pointer-events:auto}
 @media(orientation:landscape) and (max-height:500px){.top{padding-block:3px 6px}}
 
@@ -484,6 +493,7 @@ details[open]{padding-bottom:16px}
 </head>
 <body>
 
+<div id="appFrame">
 <main id="main"><header class="top"><div class="wrap">
   <h1><svg class="brand" viewBox="0 0 36 36" fill="none" aria-hidden="true">
     <rect x="2" y="4" width="32" height="30" rx="9" fill="#72EBCF"/>
@@ -629,6 +639,7 @@ button{text-align:center}
   <button class="tab" type="button" data-tab="wish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>Пожелания</button>
   <button class="tab" type="button" data-tab="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></svg>Файлы</button>
 </nav></div>
+</div>
 <dialog id="ackSheet" class="info-dialog" aria-labelledby="ackTitle">
   <div class="info-body">
     <h2 id="ackTitle"></h2>
@@ -974,29 +985,29 @@ function moveLens() {
   lensAt = i;
 }
 
-// На iPhone после закрытия системного окна WebKit может на время оставить
-// уменьшенный viewport. Измеряем только размер всего экрана, не смещаем панель.
-function displayHeight(layout, visual, offset, editing, phone, width, sw, sh) {
-  const native = width > 0 && Math.abs(sw-width) < 2 ? sh :
-    width > 0 && Math.abs(sh-width) < 2 ? sw : 0;
-  if (editing && visual > 0 && visual < layout-72)
-    return Math.min(layout, Math.round(visual + Math.max(0,offset)));
-  if (phone && !editing && native >= layout && native-layout < 165) return native;
-  return layout;
+// The display, page zoom and the visible window can have different heights.
+// CSS owns both edges. A smaller visual viewport may only shrink the frame.
+function visibleEdge(visual, offset, editing) {
+  if (!Number.isFinite(visual) || visual <= 0) return '';
+  const shift = editing && Number.isFinite(offset) ? Math.max(0,offset) : 0;
+  return Math.floor(visual + shift) + 'px';
 }
 (function bindScreen() {
-  const vv = window.visualViewport;
-  const installedPhone = () => (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) &&
-    /iPhone|iPod/.test(navigator.userAgent);
+  const vv = window.visualViewport, frameBox=document.getElementById('appFrame');
   let frame=0, follow=0, stable=0;
   function measure() {
     frame=0;
-    if(document.hidden || (vv && Math.abs(vv.scale-1)>.025))return;
+    if(document.hidden)return;
     const el=document.activeElement;
     const editing=!!el?.matches('input:not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable="true"]');
-    const h=displayHeight(innerHeight,vv?.height,vv?.offsetTop,editing,installedPhone(),innerWidth,screen.width,screen.height);
-    if (h>0 && rootStyle.getPropertyValue('--frame-h')!==h+'px')rootStyle.setProperty('--frame-h',h+'px');
-    if (!editing && (window.scrollY || window.scrollX)) window.scrollTo(0,0);
+    // A pinch magnifies just a part of the page. A larger system text size
+    // or a wider page zoom still uses the entire visible width.
+    const pinching=vv && vv.scale>1.025 && vv.width+2<document.documentElement.clientWidth;
+    if (!pinching) {
+      const edge=visibleEdge(vv?.height,vv?.offsetTop,editing);
+      if (frameBox.style.getPropertyValue('--visible-edge')!==edge)frameBox.style.setProperty('--visible-edge',edge);
+      if(!editing && (window.scrollY || window.scrollX))window.scrollTo(0,0);
+    }
     rootStyle.setProperty('--tabs-h',tabsWrap.offsetHeight+'px');
     rootStyle.setProperty('--title-h',appTitle.offsetHeight+'px');
   }
@@ -1011,46 +1022,44 @@ function displayHeight(layout, visual, offset, editing, phone, width, sw, sh) {
   vv?.addEventListener('resize',next);
   vv?.addEventListener('scroll',next,{passive:true});
   if(window.ResizeObserver){
-    const ro=new ResizeObserver(next);ro.observe(tabsWrap);ro.observe(appTitle);
+    const ro=new ResizeObserver(next);ro.observe(tabsWrap);ro.observe(appTitle);ro.observe(document.documentElement);
   }
   measure();
   resume();
 })();
 
-// Сначала название остаётся на месте. Продолжение жеста подхватывает
-// заголовок. Для возврата достаточно небольшого встречного движения.
-let titleLast=0, titleAnchor=0, titleTucked=false, titleAnimation;
-function setTitleTucked(hide,instant=false) {
-  if (hide===titleTucked&&!instant) return;
-  titleTucked=hide;
-  titleAnimation?.cancel();
-  appTitle.classList.toggle('tucked',hide);
-  if(instant||userReducedMotion()||!appTitle.animate)return;
-  const frames=hide?
-    [{transform:'translateY(0)'},{transform:'translateY(-6px)',offset:.18},{transform:'translateY(1px)',offset:.31},{transform:'translateY(-105%)'}]:
-    [{transform:'translateY(-105%)'},{transform:'translateY(3px)',offset:.71},{transform:'translateY(-1px)',offset:.9},{transform:'translateY(0)'}];
-  titleAnimation=appTitle.animate(frames,{duration:hide?282:300,easing:'cubic-bezier(.24,.56,.32,1)'});
+// The title moves only with the scroll. A short hold and a gradual pickup
+// lead into one-to-one tracking. No time-based start, finish or snap.
+function titlePosition(travel, height, reduced) {
+  const hold=32, pickup=reduced?0:30;
+  const limit=height+3;
+  const depth=Math.min(hold+pickup/2+limit,Math.max(0,travel));
+  const d=Math.max(0,depth-hold);
+  const move=d<pickup ? d*d/(2*pickup) : d-pickup/2;
+  return {depth,shift:Math.min(limit,move)};
+}
+let titleLast=0, titleDepth=0;
+function paintTitle(shift,height) {
+  appTitle.style.setProperty('--title-y',(-shift).toFixed(2)+'px');
+  appTitle.classList.toggle('tucked',shift>=height);
 }
 function resetTitle() {
-  titleLast=titleAnchor=0;
-  setTitleTucked(false,true);
+  titleLast=titleDepth=0;
+  paintTitle(0,appTitle.offsetHeight);
   appTitle.classList.remove('raised');
 }
 main.addEventListener('scroll',()=>{
   const y=Math.min(Math.max(main.scrollTop,0),Math.max(0,main.scrollHeight-main.clientHeight));
+  const h=appTitle.offsetHeight;
+  const depth=appTitle.querySelector(':focus-visible')?0:Math.min(y,titleDepth+y-titleLast);
+  const pos=titlePosition(depth,h,userReducedMotion());
+  titleLast=y; titleDepth=pos.depth;
   appTitle.classList.toggle('raised',y>1);
-  if(y<=4){titleAnchor=0;setTitleTucked(false);}
-  else if(y>titleLast){
-    if(!titleTucked&&y-titleAnchor>=62&&!appTitle.querySelector(':focus-visible'))setTitleTucked(true);
-    if(titleTucked)titleAnchor=y;
-  }else if(y<titleLast){
-    if(titleTucked&&titleAnchor-y>=14)setTitleTucked(false);
-    if(!titleTucked)titleAnchor=y;
-  }
-  titleLast=y;
+  paintTitle(pos.shift,h);
 },{passive:true});
-appTitle.addEventListener('focusin',()=>{titleAnchor=main.scrollTop;setTitleTucked(false,true)});
-
+appTitle.addEventListener('focusin',e=>{
+  if(e.target.matches(':focus-visible')){titleLast=main.scrollTop;titleDepth=0;paintTitle(0,appTitle.offsetHeight)}
+});
 
 function monthBar() {
   const i = MK.indexOf(state.month), st = D.months[state.month] ? statusPills(state.month) : '';
