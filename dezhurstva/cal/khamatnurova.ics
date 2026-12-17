@@ -19,7 +19,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:2026-11-02-khamatnurova@dezhurstva.evgk724.github.io
-DTSTAMP:20261217T083621Z
+DTSTAMP:20261217T100633Z
 DTSTART;TZID=Asia/Yekaterinburg:20261102T161800
 DTEND;TZID=Asia/Yekaterinburg:20261103T080000
 SUMMARY:Дежурство ПСО
@@ -38,7 +38,7 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:2026-12-09-khamatnurova@dezhurstva.evgk724.github.io
-DTSTAMP:20261217T083621Z
+DTSTAMP:20261217T100633Z
 DTSTART;TZID=Asia/Yekaterinburg:20261209T161800
 DTEND;TZID=Asia/Yekaterinburg:20261210T080000
 SUMMARY:Дежурство ПСО
@@ -56,23 +56,22 @@ TRIGGER:-PT1H
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:ack-2027-01-v5-khamatnurova@dezhurstva.evgk724.github.io
-DTSTAMP:20261217T083621Z
-DTSTART;TZID=Asia/Yekaterinburg:20261218T100000
-DTEND;TZID=Asia/Yekaterinburg:20261218T101500
-SUMMARY:Дежурства ПСО: согласование графика
-  на январь 2027
-DESCRIPTION:График остаётся предварительным.
-  Если вы ещё не отвечали\, откройте прило
- жение «Дежурства» → «Мои» и ответьте. Ес
- ли ответ уже отправлен\, повторять его из
- -за этого общего напоминания не нужно.
-TRANSP:TRANSPARENT
+UID:2027-01-13-khamatnurova@dezhurstva.evgk724.github.io
+DTSTAMP:20261217T100633Z
+DTSTART;TZID=Asia/Yekaterinburg:20270113T161800
+DTEND;TZID=Asia/Yekaterinburg:20270114T080000
+SUMMARY:Дежурство ПСО
+DESCRIPTION:Будний день\, 16:18–08:00 (15 ч 42 мин).
+TRANSP:OPAQUE
 BEGIN:VALARM
 ACTION:DISPLAY
-DESCRIPTION:Дежурства ПСО: согласование графи
- ка на январь 2027
-TRIGGER:PT0M
+DESCRIPTION:Завтра дежурство ПСО\, 16:18
+TRIGGER:-PT21H18M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Через час дежурство ПСО\, 16:18
+TRIGGER:-PT1H
 END:VALARM
 END:VEVENT
 END:VCALENDAR

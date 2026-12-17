@@ -468,7 +468,7 @@
    },
    "title": "Январь 2027",
    "version": 5,
-   "status": "preliminary",
+   "status": "final",
    "confirm": {
     "version": 5,
     "published": "2026-12-17T08:36:21Z",
@@ -481,13 +481,33 @@
      "alekeshova",
      "omutov"
     ],
-    "confirmed": [],
+    "confirmed": [
+     "klepikov",
+     "kardashina",
+     "lekerova",
+     "khamatnurova",
+     "leonard",
+     "alekeshova",
+     "omutov"
+    ],
     "disagreed": 0,
-    "agreedCount": 0,
+    "agreedCount": 7,
     "receiptIds": [],
-    "digest": "77c852a13125795c4d6aad0b6b8446fb11259104e32ef86f7c910af3d212344a"
+    "digest": "77c852a13125795c4d6aad0b6b8446fb11259104e32ef86f7c910af3d212344a",
+    "checkedAt": "2026-12-17T10:06:28.261Z"
+   },
+   "final_at": "2026-12-17T10:06:33.433526Z",
+   "finalization": {
+    "digest": "77c852a13125795c4d6aad0b6b8446fb11259104e32ef86f7c910af3d212344a",
+    "checkedAt": "2026-12-17T10:06:28.261Z",
+    "identity": "self-declared",
+    "semantics": "snapshot-at-receipt; later objections require organizer review",
+    "ownerDecision": {
+     "approvedAt": "2026-12-17T10:05:42.753Z",
+     "receiptHash": "246d30ec5c72c45debc19bb743184883fdf291662795405298de04f0be98f446"
+    }
    }
   }
  },
- "updated": "2026-12-17T08:36:21Z"
+ "updated": "2026-12-17T10:06:33.433640Z"
 }
