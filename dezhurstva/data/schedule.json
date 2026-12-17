@@ -367,7 +367,7 @@
      "kardashina"
     ],
     "2027-01-12": [
-     "lekerova"
+     "khamatnurova"
     ],
     "2027-01-13": [
      "omutov"
@@ -388,7 +388,7 @@
      "omutov"
     ],
     "2027-01-19": [
-     "khamatnurova"
+     "lekerova"
     ],
     "2027-01-20": [
      "kardashina"
@@ -467,11 +467,11 @@
     ]
    },
    "title": "Январь 2027",
-   "version": 2,
+   "version": 3,
    "status": "preliminary",
    "confirm": {
-    "version": 2,
-    "published": "2026-12-16T11:49:24Z",
+    "version": 3,
+    "published": "2026-12-17T08:07:18Z",
     "need": [
      "klepikov",
      "kardashina",
@@ -483,18 +483,11 @@
     ],
     "confirmed": [],
     "disagreed": 0,
-    "agreedCount": 5,
-    "receiptIds": [
-     "160a5533-3d4e-4526-81d2-edb8c488bfa1",
-     "25cbd24b-fadf-4442-a472-31731a132346",
-     "94a24512-475b-4863-aa70-77c4e7a7d3d9",
-     "dd8909e4-8e11-42a1-9049-895069c45534",
-     "ec9b9501-7c69-4ef8-b648-279e76788076"
-    ],
-    "digest": "e3fc8b8e7c8727f3feaa28c7c2a8791b95eb68695038f37b78866e6aacab70d1",
-    "checkedAt": "2026-12-17T03:22:48.996Z"
+    "agreedCount": 0,
+    "receiptIds": [],
+    "digest": "f3e969d12cdbe8f6b4dab686309fdec7345d314d2a08a8bc43aa5737ad22fe44"
    }
   }
  },
- "updated": "2026-12-17T03:22:49.469247Z"
+ "updated": "2026-12-17T08:07:18Z"
 }
