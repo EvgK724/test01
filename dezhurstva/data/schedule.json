@@ -364,13 +364,13 @@
      "alekeshova"
     ],
     "2027-01-11": [
-     "kardashina"
+     "omutov"
     ],
     "2027-01-12": [
      "khamatnurova"
     ],
     "2027-01-13": [
-     "omutov"
+     "kardashina"
     ],
     "2027-01-14": [
      "klepikov"
@@ -467,11 +467,11 @@
     ]
    },
    "title": "Январь 2027",
-   "version": 3,
+   "version": 4,
    "status": "preliminary",
    "confirm": {
-    "version": 3,
-    "published": "2026-12-17T08:07:18Z",
+    "version": 4,
+    "published": "2026-12-17T08:16:57Z",
     "need": [
      "klepikov",
      "kardashina",
@@ -485,9 +485,9 @@
     "disagreed": 0,
     "agreedCount": 0,
     "receiptIds": [],
-    "digest": "f3e969d12cdbe8f6b4dab686309fdec7345d314d2a08a8bc43aa5737ad22fe44"
+    "digest": "06da80e32fd3bd372579888aa5d947c9956dc55deede00cbabfa342fbebf0c57"
    }
   }
  },
- "updated": "2026-12-17T08:07:18Z"
+ "updated": "2026-12-17T08:16:57Z"
 }
