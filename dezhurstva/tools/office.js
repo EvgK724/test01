@@ -263,7 +263,7 @@ function renderVotes(box){
    add(r,'strong',...states[entry.state]);if(entry.note)add(line,'small',entry.note);
    if(entry.at)add(line,'small',when(entry.at));
  }
- add(box,'p','Версия '+db.version+'. Врачи выбирают фамилию сами.','tiny');
+ add(box,'p','Версия '+db.version,'tiny');
  if(canFinalizeReview()){
    const b=btn(box,'Утвердить и опубликовать',async()=>{
     if(!canFinalizeReview()||v!==db.votes)return;
@@ -298,7 +298,7 @@ function unavailable(id,i){
  if(w.no.includes(k)||w.noWd.includes(dow))return 'Не ставить';
  const wanted=w.yes.includes(k)||w.yesWd.includes(dow);
  const rule=db.rules?.[id];
- if(Number.isInteger(rule?.weekday)&&(dow!==rule.weekday||!wanted))return rule.rule;
+ if(Number.isInteger(rule?.weekday)&&(dow!==rule.weekday||(!rule.reserve&&!wanted)))return rule.rule;
  if(!wanted&&w.only)return 'Только выбранные даты';
  if([w.total,off&&w.full].some(q=>q&&['eq','max'].includes(q.mode)&&q.n===0))return off?'Без суток':'Нет дежурств';
  return '';
@@ -318,7 +318,8 @@ function conflicts(v){
   if(reserves().includes(id)&&!days[id].length)continue;
   const d=days[id],w=db.wishes[id],f=d.filter(i=>db.off.includes(date(i)));
   const rule=db.rules?.[id];
-  if(rule&&d.length>rule.limit)result.push([d[rule.limit],n(id)+' · максимум смен — '+rule.limit]);
+  const exactLimit=w.total.mandatory&&w.total.mode==='eq'&&w.total.n===rule?.limit;
+  if(rule&&d.length>rule.limit&&!exactLimit)result.push([d[rule.limit],n(id)+' · максимум смен — '+rule.limit]);
   if(rule&&f.length>rule.overnight)result.push([f[rule.overnight],n(id)+' · максимум суточных смен — '+rule.overnight]);
   for(const [key,a]of [['total',d],['full',f]]){
    const q=w[key],exception=key==='total'&&db.extraTotals?.[id];
@@ -349,7 +350,10 @@ function selectShift(){
    for(const choice of choicesForEdit()){
     const v=edit.slice();v[day]=db.roster.indexOf(choice);
     const mine=id===choice;
-    const blocked=unavailable(choice,day);
+    // Only a direct replacement adds a shift. Swaps are validated against their own vector.
+    const rule=db.rules?.[choice];
+    const atLimit=!mine&&rule?.reserve&&Number.isInteger(rule.limit)&&edit.filter(x=>x===v[day]).length>=rule.limit;
+    const blocked=unavailable(choice,day)||(atLimit?'Достигнут лимит смен на месяц':'');
     const w=db.wishes[choice];
     const row=btn(replace,'',()=>{dlg.close();if(!mine)applyEdit(v)},'person');
     tag(row,choice);

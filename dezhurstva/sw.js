@@ -1,6 +1,6 @@
 // Network first. Cache only the public schedule and the app's own static shell.
 // Never store requests for votes, notes, private links, printed sheets, or other apps.
-const SHELL = 'dezhurstva-v18';
+const SHELL = 'dezhurstva-v19';
 const here = new URL('./',self.location);
 const page = here.href;
 const iconRevision = '?v=f6a070bf';
