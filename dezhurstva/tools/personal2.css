@@ -1,0 +1,113 @@
+/* «Мои» shares the existing surface and motion preferences. The date,
+   timing and calendar markings remain distinguishable without colour. */
+.p2-hero {gap:11px;--p2-edge:#ffe7c42b;}
+.p2-hero .hero-head {flex-wrap:wrap;gap:6px 12px}
+.p2-hero .hero-head h3 {letter-spacing:0;font-size:.9rem;flex:1 1 auto}
+.p2-hero .next-shift {border-radius:8px;line-height:1.13}
+.p2-hero .date {font-variant-numeric:tabular-nums;font-size:min(2.22rem,10vw);line-height:1.13}
+.p2-hero .date small {text-transform:uppercase;letter-spacing:.025em;font-size:.47em}
+.p2-hero .p2-hours {
+  display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;
+  gap:8px;font-variant-numeric:tabular-nums;line-height:1.2;
+}
+.p2-hours>span:not(.p2-length) {display:grid;align-content:start;gap:3px}
+.p2-hours>span:last-child {text-align:right}
+.p2-hours>span>b {font-size:1.38rem;letter-spacing:-.03em;color:var(--text);font-weight:655}
+.p2-hours>span>small {font-size:.82rem;color:#dfe3e9}
+.p2-hours .p2-length {
+  display:flex;align-items:center;justify-content:center;text-align:center;gap:6px;
+  padding-inline:2px;color:var(--text-2);font-size:.84rem;line-height:1.32
+}
+.p2-hours .p2-length::before,.p2-hours .p2-length::after {
+  content:"";height:1px;width:clamp(7px,4vw,25px);background:#d7dfef70;
+}
+.p2-hero .shift-meta {
+  display:flex;gap:4px 12px;flex-wrap:wrap;background:#1219219e;
+  color:var(--text-2);border-radius:12px;padding:10px 12px;font-size:.92rem;
+  box-shadow:inset 0 1px 2px #05080c24,inset 0 -1px #ffffff12;
+}
+.p2-hero .when {font-size:1.06rem;font-weight:690;font-variant-numeric:tabular-nums;color:#ffca91;line-height:1.32}
+.p2-hero .elapsed {margin:0;width:100%;height:5px}
+.p2-hero .elapsed i {animation:none}
+.p2-hero.p2-live {border-color:#4a7872;--p2-edge:#90e7d02e;
+  background:radial-gradient(ellipse 75% 65% at 92% 9%,#32776c77,transparent),linear-gradient(123deg,#202f38,#172732 60%,#19252b)}
+.p2-hero.p2-live::before,.p2-hero.p2-live::after {display:none}
+.p2-live .when,.p2-live .eyebrow,.p2-live .next-shift .glyph {color:var(--mint)}
+.p2-link {
+  display:flex;align-items:center;gap:9px;min-height:44px;width:100%;
+  padding:9px 0 1px;margin-block:-1px -5px;
+  text-align:left;border-block-start:1px solid var(--p2-edge);
+  color:var(--text);font-size:.88rem;font-weight:590;line-height:1.32;
+}
+.p2-link .glyph:first-child {color:var(--mint)}
+.p2-link .glyph:last-child {width:1rem;height:1rem;margin-left:auto;color:var(--text-2)}
+.p2-month {container-type:inline-size}
+.p2-mini {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 3px;text-align:center}
+.p2-mini>* {display:grid;place-items:center;align-content:center;line-height:1;min-width:0}
+.p2-mini small {min-height:1.65rem;font-weight:600;color:var(--text-2);font-size:.8rem}
+.p2-mini>span,.p2-mini button {
+  min-height:max(44px,2.4rem);font-size:.89rem;font-variant-numeric:tabular-nums;
+  color:var(--text-3);border:1px solid transparent;border-radius:11px;
+}
+.p2-mini>:nth-child(7n+6):is(small),.p2-mini>:nth-child(7n+7):is(small) {color:var(--accent-light)}
+.p2-mini button {gap:2px;background:#1f3d40;color:var(--mint);border-color:#497373;box-shadow:var(--glass-edge)}
+.p2-mini .p2-all-day {background:#45352a;color:var(--accent-light);border-color:#886144}
+.p2-mini button b {font-weight:720}
+.p2-mini button .glyph {width:.82em;height:.82em;stroke-width:2.3}
+.p2-mini [aria-current=date] {text-decoration:underline;text-underline-offset:2px;color:white;border:1.5px solid white}
+.p2-mini button[aria-current=date] {text-decoration:none}
+.p2-mini button:focus-visible {outline-offset:0;outline-color:#fff;outline-width:3px}
+.p2-key,.p2-key span {display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+.p2-key {gap:5px 16px;font-size:.84rem;color:var(--text-2)}
+.p2-key span {gap:5px}
+.p2-key .glyph {width:1em;height:1em;stroke-width:2.2;color:var(--mint)}
+.p2-key span+span .glyph {color:var(--accent-light)}
+.p2-month .summary-grid {border-top:1px solid var(--border);padding-block:12px 3px;gap:10px 14px}
+.p2-month .summary-grid strong {font-variant-numeric:tabular-nums}
+.p2-month .shift-row .slot {gap:3px}
+.p2-month .shift-row .slot b {font-variant-numeric:tabular-nums}
+.p2-calendar {scroll-margin-block-start:10px}
+.p2-calendar .btn {width:100%;overflow-wrap:normal}
+.p2-calendar .row2 {grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr))}
+.p2-calendar .p2-static {display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--border)}
+.p2-static h4 {font-size:.96rem;line-height:1.32}
+@container(max-width:17rem) {
+  .p2-hero .p2-length {font-size:.82rem}
+  .p2-hero .p2-length::before,.p2-hero .p2-length::after {width:5px}
+  .p2-month .shift-row button {grid-template-columns:auto minmax(0,1fr);gap:10px}
+  .p2-month .shift-row .shift-end {display:none}
+}
+@container(max-width:14rem) {
+  .p2-hero .p2-hours {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  .p2-hero .p2-length {grid-row:2;grid-column:1/-1}
+  .p2-hero .p2-length::before,.p2-hero .p2-length::after {width:26px}
+  .p2-hero .p2-hours>span>b {font-size:1.22rem}
+  .p2-hero .p2-hours>span>small {font-size:.79rem}
+  .p2-month .p2-mini {column-gap:2px}
+  .p2-month .p2-mini small {font-size:.74rem}
+  .p2-month .p2-mini button,.p2-month .p2-mini>span {font-size:.8rem}
+  .p2-month .shift-row button {padding-inline:9px}
+  .p2-month .shift-row .slot b {font-size:.88rem}
+  .p2-month .shift-row .slot small {font-size:.78rem}
+}
+@container(max-width:11.5rem) {
+  .p2-month .mbar {grid-template-columns:44px minmax(0,1fr) 44px}
+  .p2-month .mbar h2 {font-size:.95rem}
+  .p2-month .month-picker {grid-column:1/-1;grid-row:1}
+  .p2-month .mbar button:first-child {grid-column:1;grid-row:2}
+  .p2-month .mbar button:last-child {grid-column:3;grid-row:2}
+}
+@media (prefers-contrast:more),(prefers-reduced-transparency:reduce) {
+  .p2-hero,.p2-hero.p2-live,.p2-hero .shift-meta {background:var(--surface)}
+  .p2-mini button {border-color:currentColor}
+}
+@media(forced-colors:active) {
+  .p2-mini button,.p2-hero .shift-meta {border:1px solid ButtonText}
+  .p2-mini [aria-current=date] {outline:2px solid Highlight;outline-offset:-3px}
+}
+@container(max-width:16rem) {
+  .p2-hero .hero-head h3 {font-size:.84rem}
+}
+@media (max-width:370px) {
+  .p2-hero::before {opacity:.48;right:-43%}
+}

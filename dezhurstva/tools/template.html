@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Дежурства ПСО</title>
+<title>Дежурства ПСО 2.0</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -31,7 +31,7 @@
     <rect x="2" y="4" width="32" height="30" rx="9" fill="url(#copperLogo)"/>
     <path d="M3 13Q3 5 11 5H25Q32 5 33 12" stroke="#fff1ce" stroke-opacity=".66" stroke-linecap="round"/>
     <path d="M11 2.5V8M25 2.5V8M4 13H32M13 23H23M18 18V28" stroke="#2b1f1b" stroke-width="3.2" stroke-linecap="round"/>
-  </svg>Дежурства <b>ПСО</b></h1>
+  </svg>Дежурства <b>ПСО</b><span class="release2">2.0</span></h1>
   <button class="icon-btn" id="helpBtn" type="button" aria-label="Справка по разделу" aria-haspopup="dialog" aria-controls="wishInfo"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 1.7m0 3h.01"/></svg></button>
 </div></header>
 <div class="wrap" id="wishNotice" hidden>
@@ -96,6 +96,8 @@
       <h3>Выбор врача</h3><p>Выберите свою фамилию. Устройство запомнит выбор. Фамилия сама по себе не подтверждает личность.</p>
     </section>
     <section data-info="me">
+      <h3>Защита входа</h3><p>В «Мои» откройте «Защита входа». Сохраните резервный код отдельно и подтвердите ключ. Для смены фамилии сначала выключите защиту. Права ЕЮ по-прежнему проверяет сервер.</p>
+      <h3>Мои даты</h3><p>Коснитесь своей смены в календаре, чтобы открыть день в общем графике. Указано время отделения (UTC+5). До утверждения смены не попадают в таймер и личный календарь.</p>
       <h3>Напоминания о сменах</h3><p>Подпишитесь на личный календарь. Он получает изменения графика и может напоминать о сменах при закрытом приложении. В Яндекс Календаре и Outlook добавьте подписку по скопированной ссылке.</p>
       <p>Если iPhone не напоминает, в настройках Календаря откройте подписной календарь «Дежурства ПСО» и выключите «Удалить предупреждения».</p>
     </section>
@@ -110,6 +112,7 @@
       <h3>Расчёт нагрузки</h3><p id="loadFormula"></p><p>Доля ставки равна часам дежурств, делённым на месячную норму. Смена целиком относится к дате начала. Дневная работа в эти часы не входит.</p>
     </section>
     <section data-info="wish">
+      <h3>Без сети</h3><p>Пожелания сохраняются здесь. После подключения проверьте месяц, даты и нажмите «Проверить и отправить». Заявка уйдёт только после вашего подтверждения.</p>
       <h3>Как читается сводка</h3><p>В списке без отметок «Хочу» показаны даты, на которые в полученных заявках нет подходящего пожелания. В списке пересечений на дату претендуют два врача или больше. Совпадения разрешены. Назначения появятся в графике.</p>
       <p>Уведомления можно включить отдельно для каждого месяца на этом устройстве. Когда списки дат изменятся, на других вкладках приложения появится ссылка на сводку. Подписка завершается вместе с приёмом пожеланий.</p>
       <p>При неполных данных некоторые пожелания могли не попасть в подсчёт. Открытый экран запрашивает обновление примерно раз в минуту.</p>
@@ -120,6 +123,7 @@
       <p>Если отпуска нет, оставьте его пустым. Для месяца без дежурств выберите «Всего дежурств» → «Ровно» → 0. Чтобы исключить суточные смены, укажите «Из них суток» → «Ровно» → 0.</p>
     </section>
     <section data-info="files">
+      <h3>Архив и нагрузка</h3><p>Выберите месяц или год и укажите фамилию либо нажмите «Мои». В годовой сумме учтены только доступные рабочие графики. Для печати и расчётов можно сохранить эту выборку в PDF и Excel.</p>
       <h3>Печать и сохранение</h3><p>На iPhone выберите «PDF — печать», затем «Напечатать» в меню «Поделиться». На компьютере откройте скачанный PDF. Формат листа — A4, альбомный. PDF сохраняет заголовок и цветовые отметки.</p>
       <p>Опубликованные PDF и Excel не содержат телефонов. В разделе «Печать с телефонами» можно добавить номера из файла Excel или вручную и собрать отдельный файл для оперативного отдела.</p>
     </section>
@@ -127,7 +131,7 @@
       <h3>Оформление</h3>
       <button type="button" id="motionToggle" class="btn" aria-pressed="false">Отключить анимацию</button>
       <button type="button" id="forgetOffice" class="link" hidden>Отключить кабинет ЕЮ на устройстве</button>
-      <h3>На экран «Домой»</h3><p>В Safari выберите «Поделиться» → «На экран Домой».</p>
+      <h3>На экран «Домой»</h3><p>Для первой установки откройте страницу в Safari и выберите «Поделиться» → «На экран Домой». Если есть переключатель «Открыть как веб-приложение», включите его. Для обновления откройте существующий значок с интернетом. Не удаляйте его и не очищайте данные сайта.</p>
     </section>
   </div>
 </dialog>
@@ -773,12 +777,14 @@ function setupOffice() {
     if(document.hidden){
       if(editor){backFromSleep=true;if(inOffice()){officeY=main.scrollTop;officeMount.style.visibility='hidden'}}
     }else{
+      if(access2.locked())return;
       if(inOffice()&&editor&&backFromSleep&&!enrolling)void openOffice();
       officeMount.style.visibility='';
     }
   });
   if(activation!==null&&window.top===window)void pinnedOffice(activation).then(async url=>{
     if(!url){toast('Ссылка кабинета не прошла проверку.');return}
+    if(state.me!==C.organizer&&access2.enabled()){toast('Для смены профиля отключите защиту входа.');return}
     if(state.me!==C.organizer&&phoneAlerts.active()&&!await phoneAlerts.disconnect())return;
     state.me=C.organizer;state.tab='me';state.picking=false;
     phoneAlerts.resetProfile();
@@ -1025,65 +1031,24 @@ function picker(title = 'Выберите свою фамилию') {
       <span class="avatar" aria-hidden="true">${esc(CODE[id])}</span><b>${esc(nameOf(id))}</b><small>${D.months[mk] ? (cnt[id] || 0) + ' ' + plural(cnt[id] || 0, 'дежурство', 'дежурства', 'дежурств') + ' в ' + PREP[+mk.slice(5) - 1] : ''}</small></button>`).join('')}</div>
     ${state.me ? '<button type="button" class="link" data-act="cancelpick">Отмена</button>' : ''}</section>`;
 }
+/*__PSO_V2__*/
 function renderMe() {
   if (!state.me || state.picking) return picker();
   const id = state.me, now = siteNow(), c = color(id);
-  const upcoming = myKeys(id).map(k => DAY[k]).filter(d => isWorking(d) && d.end > now);
-  const nx=upcoming[0];
-  let hero;
-  if (nx) {
-    const live = now >= nx.start, days = Math.round((Date.parse(nx.key)-Date.parse(ymd(now)))/864e5);
-    const relative = live ? 'На смене до ' + hhmm(nx.end) : days===0 ? 'Сегодня' : days===1 ? 'Завтра' : relText(nx, now);
-    const later = upcoming.slice(1,4).map(d=>`<button type="button" data-act="jump" data-k="${d.key}" aria-label="${esc(dateText(d))}, ${hhmm(d.start)}">${d.d} ${GEN[d.m-1].slice(0,3)} · ${WD[d.wd]}</button>`).join('');
-    const portion=live ? Math.max(1,Math.min(100,Math.round((now-nx.start)/(nx.end-nx.start)*100))) : 0;
-    hero=`<section class="card hero">
-      <div class="hero-head"><span class="eyebrow">${live?'Вы на дежурстве':'Ближайшее дежурство'}</span><span class="shift-type">${symbol(nx.off?'clock':'moon')}${nx.off?'Сутки':'Ночь'}</span></div>
-      <button type="button" class="next-shift" data-act="jump" data-k="${nx.key}" aria-label="Открыть ${esc(dateText(nx))} в графике">
-        <span class="date">${nx.d}${NB}${GEN[nx.m-1]} <small>${WD[nx.wd]}</small></span>${symbol('right')}
-      </button>
-      <div class="hero-times"><b>${hhmm(nx.start)} – ${hhmm(nx.end)}</b><span>${dur(nx.mins)}</span></div>
-      <div class="shift-meta"><span class="when">${esc(relative)}</span>${live?`<span class="elapsed" role="progressbar" aria-label="Прошло смены" aria-valuenow="${portion}"><i style="width:${portion}%"></i></span>`:''}</div>
-      ${later ? `<div class="later"><span>Затем</span>${later}</div>` : ''}
-    </section>`;
-  } else {
-    hero = `<section class="card hero"><p class="eyebrow">Ближайшее дежурство</p>
-      <p class="date">Нет новых смен</p><p class="lead">${WORK.length?'Рабочий график по '+esc(monthTitle(WORK.at(-1)).toLowerCase())+'.':'График ещё не утверждён.'}</p></section>`;
-  }
-  const mk = state.month, keys = myKeys(id, mk);
-  const mins = keys.reduce((total,k)=>total+DAY[k].mins,0), full=keys.filter(k=>DAY[k].off).length;
-  const marks = D.months[mk]?.marks?.filter(x => x.who === id) || [];
-  const list = keys.map(k => {
-    const d=DAY[k], current=nx?.key===k, past=d.end<=now;
-    return `<li class="shift-row ${d.off?'full':''} ${past?'ended':''} ${current?'up-next':''}">
-    <button type="button" data-act="jump" data-k="${k}">
-      <span class="date-block"><b>${d.d}</b><small>${WD[d.wd]}</small></span>
-      <span class="slot"><b>${hhmm(d.start)} – ${hhmm(d.end)}</b><small>${kind(d)} · ${dur(d.mins)}</small></span>
-      <span class="shift-end">${past?symbol('check'):current?'<b>Ближайшее</b>':symbol('right')}</span>
-    </button></li>`;
-  }).join('')+marks.map(x=>`<li class="mark"><b>${esc(x.label)}</b> ${esc(rangeText(x.from, x.to))}</li>`).join('');
-  const metrics=keys.length?`<div class="summary-grid">
-    <div><strong>${keys.length}</strong><small>${plural(keys.length,'дежурство','дежурства','дежурств')}</small></div>
-    <div><strong>${full}</strong><small>суточных</small></div>
-    <div><strong>${dur(mins)}</strong><small>всего</small></div>
-  </div>`:'<p class="lead">В этом месяце дежурств нет.</p>';
+  const personal = personal2.render(id,now,state.month);
   const identity=`<div class="who-row" style="--c:${c}"><span class="avatar" aria-hidden="true">${esc(CODE[id])}</span><h2>${esc(nameOf(id))}</h2><button type="button" class="link" data-act="change">Сменить</button></div>`;
   const office=officeCard();
   return `${identity}
     <div class="home-grid">
       <div class="stack home-next">
+        ${personal.hero}
         <div id="scheduleAlerts" aria-live="polite">${phoneAlerts.cards()}</div>
-        ${office}${finalAckNotices()}${ackCards()}${hero}
+        ${office}${finalAckNotices()}${ackCards()}
         <div id="wishEntry">${renderWishEntry()}</div>
         <div id="phoneAlerts">${phoneAlerts.control()}</div>
+        ${access2.control()}
       </div>
-      <section class="card shifts">${monthBar()}${metrics}
-        ${list?`<ul class="shift-list" aria-label="Ваши смены">${list}</ul>`:''}
-      </section>
-      <section class="card reminders"><h3>${symbol('calendar')}Напоминания</h3>
-        <p class="lead small">Накануне в 19:00 и за час до смены.</p>
-        <a class="btn primary" href="${esc(webcal(id))}">Добавить в Календарь</a>
-        <div class="row2"><a class="btn" href="${esc(google(id))}" target="_blank" rel="noopener">Google Календарь</a><button type="button" class="btn" data-act="copy">Скопировать ссылку</button></div>
-      </section>
+      ${personal.month}${personal.calendar}
     </div>`;
 }
 function rangeText(a, b) {
@@ -1157,7 +1122,7 @@ function loadCards(mk) {
       <div class="lh"><b class="nm">${esc(nameOf(r.id))}</b><span class="sh">${fmt(r.share)}</span></div>
       <span class="sub">${r.n}${NB}${plural(r.n, 'дежурство', 'дежурства', 'дежурств')}${r.full ? ' · сутки: ' + r.full : ''} · ${dur(r.mins)}</span>
       <span class="bar" aria-hidden="true"><i style="width:${Math.min(100, r.share * 100).toFixed(1)}%"></i></span></li>`).join('');
-  return `<section class="card norm"><p class="eyebrow">Норма 1 ставки · ${esc(monthTitle(mk).toLowerCase())}</p>
+  return `${history2.entry(mk)}<section class="card norm"><p class="eyebrow">Норма 1 ставки · ${esc(monthTitle(mk).toLowerCase())}</p>
       <dl>
         <dt>Часов в неделю</dt><dd>${N.wh}</dd>
         <dt>Рабочих дней</dt><dd>${N.workdays}</dd>
@@ -1359,6 +1324,7 @@ function saveWish() {
       const delta=document.getElementById('unsentChange');
       if(delta)delta.hidden=false;
     }
+    draft2.edit();
   }
 }
 function dayState(key) { return W.vac.includes(key) ? 'vac' : W.no.includes(key) ? 'no' : W.yes.includes(key) ? 'yes' : ''; }
@@ -1446,7 +1412,7 @@ function renderWishEntry() {
   return `<button type="button" class="entry" data-act="tab" data-tab="wish">
     <span class="entry-icon">${symbol('pen')}</span>
     <span class="entry-label"><b>Пожелания на ${esc(monthGen(t.mk))}</b>
-    <small>${remind?(wall(siteNow()).getUTCDate()===DL?'Сегодня последний день приёма':'Срок подачи — до 15-го включительно'):sent?'Запрос отправлен · проверить даты':esc(wishPeriodText(t))}</small></span>${symbol('right')}</button>`;
+    <small>${draft2.dirty('dezh:wish:'+state.me+':'+t.mk)?'Есть черновик · проверить даты':remind?(wall(siteNow()).getUTCDate()===DL?'Сегодня последний день приёма':'Срок подачи — до 15-го включительно'):sent?'Запрос отправлен · проверить даты':esc(wishPeriodText(t))}</small></span>${symbol('right')}</button>`;
 }
 function renderPeriodChooser() {
   if (!WISH_SIGNALS_URL) return '';
@@ -1497,6 +1463,7 @@ async function refreshWishSignals(force=false) {
     }
     wishSignals.periods=packet.periods;wishSignals.status='snapshot';wishSignals.lastSuccess=Date.now();
     noticeReadEpoch = readEpoch;
+    return true;
   } catch(e) {
     wishSignals.status=e?.message==='timeout'?'timeout':failure;
   } finally {
@@ -1568,7 +1535,7 @@ function renderWishSignals(mk) {
     dateGroup('2+','Несколько желающих','wishOverlaps')+readError+correction+'</section>';
 }
 function refreshVisibleWishStatus() {
-  if(!document.hidden&&(['wish','files','me'].includes(state.tab)||watchedMonths().length))void refreshWishSignals();
+  if(!access2.locked()&&!document.hidden&&(['wish','files','me'].includes(state.tab)||watchedMonths().length))void refreshWishSignals();
 }
 setInterval(refreshVisibleWishStatus,60000);
 document.addEventListener('visibilitychange', () => {
@@ -1722,7 +1689,7 @@ function renderWishActions(t){
   const ready=!!(C.form&&C.form.action&&C.form.entry),errors=wishEditingMatches(t.mk)?wishDraftErrors(t.mk):[];
   const valid=!errors.length, busy=sendingWishes.has(wKey);
   const problem=valid?'':'<div class="wish-validation" id="wishValidation" role="alert" tabindex="-1"><b>Исправьте перед отправкой</b><ul>'+errors.map(e=>'<li>'+esc(e.message)+'</li>').join('')+'</ul></div>';
-  return problem+'<button type="button" class="btn primary" data-act="send" '+(!busy&&t.open&&ready&&wishEditingMatches(t.mk)&&valid?'':'disabled')+'>'+(busy?'Отправляем…':'Отправить пожелания')+'</button><button type="button" class="btn" data-act="copywish" '+(t.open&&wishEditingMatches(t.mk)&&valid?'':'disabled')+'>Скопировать текст</button>'+(t.open?'':'<p class="lead small">'+wishPeriodText(t)+'</p>');
+  return problem+'<button type="button" class="btn primary" data-act="send" '+(!busy&&!draft2.blocked()&&t.open&&ready&&wishEditingMatches(t.mk)&&valid?'':'disabled')+'>'+(busy?'Отправляем…':draft2.label())+'</button><button type="button" class="btn" data-act="copywish" '+(t.open&&wishEditingMatches(t.mk)&&valid?'':'disabled')+'>Скопировать текст</button>'+(t.open?'':'<p class="lead small">'+wishPeriodText(t)+'</p>');
 }
 function syncWishControls(){const t=selectedWishTarget(siteNow()),a=document.getElementById('wishActions'),status=document.getElementById('wishOpenStatus');if(a)a.innerHTML=renderWishActions(t);if(status)status.textContent=wishPeriodText(t);}
 
@@ -1751,6 +1718,7 @@ function renderWish() {
     <div class="who-row"><b>${esc(nameOf(state.me))}</b><button type="button" class="link" data-act="change">Сменить</button></div>
     ${WISH_SIGNALS_URL ? chooser : `<p>${esc(monthTitle(mk))}</p>`}
     ${t.discussion ? `<p id="wishOpenStatus" class="lead small">${wishPeriodText(t)}</p>` : t.open ? `<p class="lead small">Приём до ${wall(t.deadline).getUTCDate()}${NB}${GEN[wall(t.deadline).getUTCMonth()]} включительно · осталось ${left}${NB}${plural(left, 'день', 'дня', 'дней')}. Учитывается последняя отправка.</p>` : ''}
+    <p class="draft2" id="draft2" role="status">${draft2.description()}</p>
     ${sentAt ? `<p class="sent small">Запрос отправлен ${esc(new Date(sentAt).toLocaleString('ru-RU', { timeZone:'Asia/Yekaterinburg',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit' }))}. Получение пока не подтверждено.</p><p class="small pending" id="unsentChange" ${store.get(wKey+':edited')?'':'hidden'}>Есть изменения после отправки.</p>` : ''}
     ${!cal.verified ? '<p class="lead small">Производственный календарь ещё не проверен.</p>' : ''}</section>`;
   const problems=wishDraftErrors(mk);
@@ -1874,7 +1842,7 @@ function renderFiles() {
     <p class="lead small">Выберите месяц для печати.</p>
     <div class="prow">${months.map(mk => `<button type="button" class="btn pink" data-act="pprep" data-mk="${mk}">${esc(monthTitle(mk))}</button>`).join('')}</div>
     <div id="printResult">${ready}</div></div></details>`;
-  return `<div class="files-layout"><div class="stack"><h2 class="files-title">${symbol('print')}Графики для печати</h2>${status}
+  return `<div class="files-layout"><div class="stack">${history2.entry()}<h2 class="files-title">${symbol('print')}Графики для печати</h2>${status}
     ${list || '<section class="card"><p class="lead">Файлов пока нет.</p></section>'}
     </div><div class="stack print-options">
     ${months.length ? org : ''}
@@ -2165,7 +2133,7 @@ async function send() {
   try {
     await fetch(C.form.action,{method:'POST',mode:'no-cors',credentials:'omit',referrerPolicy:'no-referrer',body,signal:controller.signal});
     store.set('dezh:sent:'+who+':'+t.mk, started);
-    if (store.get(key)===stamp) store.del(key+':edited');
+    if (store.get(key)===stamp) {store.del(key+':edited');draft2.clear(key)}
     else store.set(key+':edited','1');
     if (wKey===key && state.me===who && state.tab==='wish') {
       toast('Запрос отправлен. Получение пока не подтверждено.');
@@ -2173,11 +2141,12 @@ async function send() {
     }
     void refreshWishSignals(true);
   } catch {
+    draft2.markFailed(key);
     if (wKey===key && state.me===who) toast('Нет подтверждения отправки. Проверьте связь и повторите.');
   } finally {
     clearTimeout(timeout);
     sendingWishes.delete(key);
-    if (wKey===key && state.me===who) syncWishControls();
+    if (wKey===key && state.me===who) {syncWishControls();draft2.display()}
   }
 }
 document.querySelector('.tabs').addEventListener('click', e => {
@@ -2188,7 +2157,9 @@ document.querySelector('.tabs').addEventListener('click', e => {
 view.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
-  if(phoneAlerts.handle(b))return;
+  if(access2.locked()||personal2.handle(b,e)||phoneAlerts.handle(b))return;
+  if(a==='access2'){access2.settings();return}
+  if((a==='change'||a==='me')&&access2.enabled()){access2.settings(true);return}
   if(a==='reply-here'){
     const reply=view.querySelector('[data-reply-month="'+b.dataset.mk+'"]');
     reply?.focus({preventScroll:true});reply?.scrollIntoView({behavior:scrollMode(),block:'start'});return;
@@ -2256,7 +2227,10 @@ view.addEventListener('click', async e => {
   if (a === 'fw') { W.freeWe = Math.max(0, Math.min(5, (W.freeWe || 0) + +b.dataset.d)); saveWish(); render(true); return; }
   if (a === 'copywish') { const t=selectedWishTarget(siteNow());if(!t.open||!wishEditingMatches(t.mk)){toast('Период закрыт или выбран другой месяц.');return;}if(!checkWishBeforeSend(t.mk))return;copy(wishPayload(selectedWishTarget(siteNow()).mk), 'Текст пожеланий скопирован'); return; }
   if (a === 'resetwish') { if (confirm('Очистить все отметки и комментарий?')) { W = W_EMPTY(); saveWish(); anchor = null; render(true); } return; }
-  if (a === 'send') { send(); return; }
+  if (a === 'send') { void draft2.submit(); return; }
+  if ((a==='acksend'||a==='ackretry')&&navigator.onLine===false) {
+    toast('Для ответа нужен интернет. Отправьте его после подключения.');return;
+  }
   // Согласование
   if (a === 'ackno') { ackNo[ackKey(b.dataset.mk)] = true; render(true); const t = view.querySelector(`[data-acknote="${b.dataset.mk}"]`); if (t) t.focus(); return; }
   if (a === 'ackcancel') { delete ackNo[ackKey(b.dataset.mk)]; delete ackEditing[ackKey(b.dataset.mk)]; render(true); return; }
@@ -2356,7 +2330,7 @@ document.getElementById('helpBtn').addEventListener('click', e => openWishInfo(e
 // Update on return and across midnight even when this screen stays open.
 let lastDisplay=siteNow();
 function refreshActive() {
-  if (document.hidden) return;
+  if (document.hidden||access2.locked()) return;
   const prev=lastDisplay;
   lastDisplay=siteNow();
   if(inOffice()&&!backFromSleep&&navigator.onLine!==false&&(editor?.awaitingRelease()||editor?.needsRefresh())&&Date.now()-editor.loadedAt()>=60000)
@@ -2367,11 +2341,15 @@ function refreshActive() {
   void syncTime();
   refreshVotes();
 }
-function networkStatus(){document.getElementById('offline').hidden=navigator.onLine!==false}
+function networkStatus(){
+  document.getElementById('offline').hidden=navigator.onLine!==false;
+  if(!access2.locked())draft2.network();
+}
 addEventListener('offline',networkStatus);
-addEventListener('online',()=>{networkStatus();void syncTime(true);void refreshWishSignals(true);refreshVotes();if(inOffice()&&editor?.needsRefresh())void editor.refresh()});
+addEventListener('online',()=>{networkStatus();if(access2.locked())return;void syncTime(true);void refreshWishSignals(true);refreshVotes();if(inOffice()&&editor?.needsRefresh())void editor.refresh()});
 document.addEventListener('visibilitychange',refreshActive);
 setInterval(refreshActive,60000);
+access2.start(()=>{
 networkStatus();
 render();
 badge();
@@ -2380,6 +2358,7 @@ if(activation===null&&!restoreReleasedMonth())ackNotice();
 void syncTime().then(refreshVotes);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
 phoneAlerts.start();
+});
 </script>
 <script>
 /* ---------- Автообновление: при открытии и при возврате в приложение сверяем код страницы с версией на сайте ---------- */

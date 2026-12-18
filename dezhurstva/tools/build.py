@@ -194,14 +194,18 @@ def main(artifact_months=None):
     cfg_path = ROOT / "data" / "config.json"
     config = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     tpl = (ROOT / "tools" / "template.html").read_text()
-    tpl = tpl.replace("/*__INTERFACE__*/", (ROOT / "tools" / "interface.css").read_text())
+    def bundle(*names):
+        return "\n".join((ROOT / "tools" / name).read_text() for name in names)
+
+    tpl = tpl.replace("/*__INTERFACE__*/", bundle("interface.css", "personal2.css", "history2.css", "upgrade2.css"))
+    tpl = tpl.replace("/*__PSO_V2__*/", bundle("personal2.js", "history2.js", "access2.js", "draft2.js"))
 
     # Keep the editor inside the same installed app. Inputs and credentials never enter the build.
     tpl = tpl.replace("/*__OFFICE_DEVICE__*/", (ROOT / "tools" / "device.js").read_text())
     tpl = tpl.replace("/*__ALERTS__*/", (ROOT / "tools" / "alerts.js").read_text())
-    tpl = tpl.replace("/*__OFFICE_EDITOR__*/", (ROOT / "tools" / "office.js").read_text())
+    tpl = tpl.replace("/*__OFFICE_EDITOR__*/", bundle("office.js").replace("/*__TARGETS2__*/", bundle("load2.js")))
     office = (ROOT / "tools" / "office.html").read_text()
-    office = office.replace("/*__OFFICE_CSS__*/", (ROOT / "tools" / "office.css").read_text())
+    office = office.replace("/*__OFFICE_CSS__*/", bundle("office.css", "load2.css"))
     tpl = tpl.replace("<!--__OFFICE_CONTENT__-->", office)
 
     def page(pdf):

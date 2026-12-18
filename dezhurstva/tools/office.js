@@ -507,6 +507,7 @@ function more(el,title,open=false){
  const box=add(el,'details','','surface disclosure');
  add(box,'summary',title);box.open=open;return box;
 }
+/*__TARGETS2__*/
 function draw(){
  main.replaceChildren();
  const d=db,status=d.status,head=add(main,'section','','header');
@@ -554,6 +555,10 @@ function draw(){
   }
  }
  board(left);
+ renderTargets2(left);
+ const historyButton=btn(left,'Архив и нагрузка',()=>history2.show(historyButton));
+ historyButton.dataset.history2Open=d.month;
+ historyButton.setAttribute('aria-haspopup','dialog');
  if(d.votes){
   const list=checked&&!edit?more(right,'Ответы по версии '+d.version):right;
   votes(list);

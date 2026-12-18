@@ -1,0 +1,28 @@
+/* Private editor only. All controls use the existing shadow root palette. */
+#office .load2-enter{width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:12px 15px;min-height:48px;color:var(--mint);background:var(--facet),#203337;border-color:#455f5c}
+#office .load2-enter::after{content:"";width:.46rem;height:.46rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px;flex-shrink:0}
+#office .load2{scroll-margin-block:12px}
+#office .load2 summary{min-height:46px;color:var(--text);font-weight:650}
+#office .load2-list{margin-block:12px;border-top:1px solid var(--line)}
+#office .load2-doctor{border-bottom:1px solid var(--line)}
+#office .load2-doctor>summary{padding-block:11px;display:grid;grid-template-columns: minmax(0,1fr) auto;grid-template-areas:'name arrow' 'now arrow' 'goal arrow';align-items:center;line-height:1.3}
+#office .load2-doctor>summary::-webkit-details-marker{display:none}
+#office .load2-doctor>summary::after{content:'';grid-area:arrow;margin-inline:10px 5px;width:.48rem;height:.48rem;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#office .load2-doctor[open]>summary::after{transform:rotate(225deg)}
+#office .load2 .nTag{min-width:0;grid-area:name}
+#office .load2-now{grid-area:now;color:var(--sub);font-weight:500;line-height:1.4;margin-top:3px}
+#office .load2-goal{grid-area:goal;font-weight:600;line-height:1.35;margin-top:3px}
+#office .load2-now,#office .load2-goal{font-size:.92rem;margin-inline-start:17px}
+#office .load2 [hidden]{display:none!important}
+#office .load2-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));align-items:end;gap:10px;padding:0 0 15px}
+#office .load2-settings :is(.load2-rule,.load2-clear){grid-column:1/-1}
+#office .load2-settings label{margin:0;display:grid;gap:5px;font-weight:580;font-size:.94rem;min-width:0}
+#office .load2-settings select{width:100%;color:#eaf6ff;font-size:max(16px,1rem)}
+#office .load2-actions{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+#office .load2 :is(button,select){min-height:46px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+#office .load2 .load2-status{margin:11px 0 8px;font-size:.94rem;line-height:1.4}
+#office .load2-preview{padding:14px 0 12px;display:grid;gap:9px;min-width:0;scroll-margin-block:8px}
+#office .load2-preview h3{margin-top:5px;font-size:1.03rem;color:var(--text)}
+#office .load2-change{display:flex;flex-direction:column;gap:3px;padding-block:8px;border-top:1px solid var(--line);font-size:.95rem}
+#office .load2-change .caution{color:var(--warn)}
+#office .load2 :is(button,select,summary):focus-visible{outline:3px solid var(--sky);outline-offset:2px}

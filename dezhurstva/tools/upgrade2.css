@@ -1,0 +1,16 @@
+.release2{font-size:.64em;letter-spacing:0;padding:.1em .36em;border-radius:.42em;background:var(--surface-2);color:var(--text-2)}
+.screen-locked2 body>:not(.access2),.screen-locked2 dialog:not(.access2),.access-background2 body{visibility:hidden!important}
+.screen-locked2 #appFrame,.screen-locked2 dialog:not(.access2),.access-background2 body{opacity:0!important}
+.access2{max-height:min(86dvh,46rem);overscroll-behavior:contain}
+.access2-body{padding:clamp(14px,5vw,24px);display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.access2 .eyebrow{display:flex;align-items:center;gap:8px;color:var(--mint)}
+.access2 :is(label,code){display:block;font-size:.95rem;line-height:1.55}
+.access2 code{padding:12px;border-radius:12px;background:var(--bg);color:var(--mint);letter-spacing:.04em;user-select:all;-webkit-user-select:all}
+.access2 input{margin-top:5px;width:100%;display:block;padding:12px;font-size:max(16px,1rem);background:var(--bg);border:1px solid #6d7f91;color:var(--text);border-radius:11px}
+.access2-error{color:var(--no)}
+.access2-error:empty{display:none}
+.access2 button{white-space:normal;overflow-wrap:break-word;min-height:48px;height:auto}
+.access2 h2:focus{outline:none}
+.draft2{color:var(--mint);font-size:.87rem;line-height:1.4;margin-top:8px}
+.draft2:empty{display:none}
+#phoneAlerts .alert-check2{justify-self:start;min-height:44px;font-size:.88rem}

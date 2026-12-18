@@ -1,11 +1,11 @@
 // Network first. Cache only the public schedule and the app's own static shell.
 // Never store requests for votes, notes, private links, printed sheets, or other apps.
-const SHELL = 'dezhurstva-v19';
+const SHELL = 'dezhurstva-v20';
 const here = new URL('./',self.location);
 const page = here.href;
 const iconRevision = '?v=f6a070bf';
 const icons = ['icon-180.png','icon-192.png','icon-512.png'];
-const assets = new Set([...icons,'manifest.webmanifest'].map(p=>new URL(p,here).href));
+const assets = new Set([...icons,'manifest.webmanifest','vendor/jszip.min.js','vendor/pdf-lib.min.js'].map(p=>new URL(p,here).href));
 const validPage = async response =>
   response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html') &&
   (await response.clone().text()).includes('<script id="data" type="application/json">');
@@ -42,6 +42,13 @@ self.addEventListener('fetch',event=>{
       return response;
     } catch (error) {
       const stored=await caches.match(key,{cacheName:SHELL});
+      if(stored&&isPage){
+        const headers=new Headers(stored.headers);
+        headers.set('X-PSO-Offline','1');
+        headers.delete('Content-Encoding');
+        headers.delete('Content-Length');
+        return new Response(stored.body,{status:stored.status,headers});
+      }
       if(stored)return stored;
       throw error;
     }

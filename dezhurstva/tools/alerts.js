@@ -29,7 +29,7 @@ function dutyAlerts(){
     const help=hint||(!on&&denied?messages.DENIED:'');
     return `<button type="button" class="entry alert-switch" data-act="alert-toggle" role="switch" aria-checked="${on}" aria-label="Уведомления на этом устройстве" ${changing?'disabled':''}>
       ${symbol('bell')}<b>Уведомления</b><span>${on&&!changing?symbol('check'):''}${label}</span>
-    </button><div class="alert-hint" role="status">${esc(help)}</div>`;
+    </button>${on?'<button class="link alert-check2" type="button" data-act="alert-check2">Проверить подключение</button>':''}<div class="alert-hint" role="status">${esc(help)}</div>`;
   }
   function update(){
     const box=document.getElementById('phoneAlerts');
@@ -355,8 +355,36 @@ function dutyAlerts(){
     if(PRE.includes(n.month))void checkVotes(n.month);
     else if(n.kind==='ready'&&!document.hidden&&inOffice()&&editor?.canRefreshVotes(n.month))void editor.refresh(n.month);
   }
+  // Check only this device's existing registration. Never subscribe, unbind or message.
+  async function diagnostic(button){
+    if(changing||!active()||button.disabled)return;
+    const who=state.me;
+    button.disabled=true;button.textContent='Проверяем…';
+    let message='Связь с сервером не подтверждена. Попробуйте позже.';
+    try{
+      if(!supported())message='Проверка недоступна. Откройте приложение с экрана «Домой».';
+      else if(Notification.permission!=='granted')message='Разрешите уведомления в настройках устройства.';
+      else if(navigator.onLine===false)message='Для проверки нужен интернет.';
+      else{
+        const reg=await ready(), sub=await reg.pushManager.getSubscription();
+        if(changing||who!==state.me||!active())return;
+        if(!sub)message='Подписка на устройстве не найдена. Подключите уведомления заново.';
+        else message=(await request('status',who,sub)).active
+          ?'Уведомления разрешены. Сервер подтвердил подписку. Доставка на экран не проверялась.'
+          :'Сервер не подтвердил подписку. Подключите уведомления заново.';
+      }
+    }catch{/* Leave the last registration untouched. */}
+    finally{
+      if(who===state.me&&!changing&&active()){
+        hint=message;update();
+        if(document.activeElement?.dataset.act==='alert-toggle')
+          document.querySelector('[data-act="alert-check2"]')?.focus({preventScroll:true});
+      }
+    }
+  }
   function handle(button){
     const {act,kind,mk}=button.dataset;
+    if(act==='alert-check2'){void diagnostic(button);return true}
     if(act==='alert-toggle'){void toggle();return true}
     if(act!=='alert-open')return false;
     if(kind==='ready')void openReady(mk);
